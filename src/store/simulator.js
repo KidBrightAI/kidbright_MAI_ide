@@ -191,6 +191,8 @@ export function stopSimulatorPython() {
   buzzerSynth.stopTone()
   writePinToKMV('DISPLAY_CAMERA', '0')
   writePinToKMV('DRAW_TEXT', '0')
+  writePinToKMV('CAMERA_RESOLUTION', '0')
+  writePinToKMV('CAMERA_CLOSE', '0')
   if (stepResolver) {
     const resolve = stepResolver
     stepResolver = null
@@ -344,6 +346,45 @@ export function CodeToSim(code) {
     }
   } catch (e) {
     console.warn("[CodeToSim] Draw text check warning:", e)
+  }
+
+  // 4.1.3 สแกนหาการเรียกใช้ Block set camera resolution: หากไม่ได้เรียกใช้ให้ส่ง 0
+  try {
+    const hasCamResBlock = /writePinToKMV\(['"]CAMERA_RESOLUTION['"]|camera\.config\s*\(\s*size\s*=|maix3_camera_resolution|maix4_camera_resolution|camera_resolution/i.test(code)
+    if (!hasCamResBlock) {
+      writePinToKMV('CAMERA_RESOLUTION', '0')
+    } else {
+      const preLoopCode = code.split(/\b(?:while|for)\b/)[0].split(/\b(?:time\.)?sleep\b/)[0]
+      const crMatch = preLoopCode.match(/writePinToKMV\(['"]CAMERA_RESOLUTION['"],\s*['"]([^'"]+)['"]\)/i)
+      if (crMatch && crMatch[1] && !crMatch[1].includes('%')) {
+        writePinToKMV('CAMERA_RESOLUTION', crMatch[1])
+      } else {
+        const sizeMatch = preLoopCode.match(/(?:camera\.config\s*\(\s*size\s*=\s*\(\s*(?:int\()?\s*(\d+)\s*\)?\s*,\s*(?:int\()?\s*(\d+)\s*\)?\s*\)|cam\s*=\s*camera\.Camera\s*\(\s*(?:int\()?\s*(\d+)\s*\)?\s*,\s*(?:int\()?\s*(\d+)\s*\)?)/i)
+        if (sizeMatch) {
+          const w = sizeMatch[1] || sizeMatch[3]
+          const h = sizeMatch[2] || sizeMatch[4]
+          writePinToKMV('CAMERA_RESOLUTION', `1,${w},${h}`)
+        }
+      }
+    }
+  } catch (e) {
+    console.warn("[CodeToSim] Camera resolution check warning:", e)
+  }
+
+  // 4.1.4 สแกนหาการเรียกใช้ Block camera close: หากไม่ได้เรียกใช้ให้ส่ง 0
+  try {
+    const hasCamCloseBlock = /writePinToKMV\(['"]CAMERA_CLOSE['"],\s*['"]1['"]\)|camera\.close\s*\(|cam\.close\s*\(|maix3_camera_close|maix4_camera_close|camera_close/i.test(code)
+    if (!hasCamCloseBlock) {
+      writePinToKMV('CAMERA_CLOSE', '0')
+    } else {
+      const preLoopCode = code.split(/\b(?:while|for)\b/)[0].split(/\b(?:time\.)?sleep\b/)[0]
+      if (/writePinToKMV\(['"]CAMERA_CLOSE['"],\s*['"]1['"]\)|camera\.close\s*\(|cam\.close\s*\(/i.test(preLoopCode)) {
+        writePinToKMV('CAMERA_CLOSE', '1')
+        writePinToKMV('DISPLAY_CAMERA', '0')
+      }
+    }
+  } catch (e) {
+    console.warn("[CodeToSim] Camera close check warning:", e)
   }
 
   // 4.2 แปลง sleep() และ time.sleep() ให้เป็น await _kmv_sleep() เพื่อหยุดได้ทันทีเมื่อกดยกเลิก
@@ -553,28 +594,47 @@ if 'maix' not in sys.modules:
 
     class _MockCamera:
         def __init__(self, *args, **kwargs):
-            self.w = args[0] if len(args) > 0 else 240
-            self.h = args[1] if len(args) > 1 else 240
+            self.w = int(args[0]) if len(args) > 0 else int(kwargs.get('width', 240))
+            self.h = int(args[1]) if len(args) > 1 else int(kwargs.get('height', 240))
         def capture(self, *args, **kwargs):
             try:
                 import js
                 if hasattr(js, 'writePinToKMV'):
                     js.writePinToKMV('DISPLAY_CAMERA', '1')
+                    js.writePinToKMV('CAMERA_CLOSE', '0')
             except Exception:
                 pass
-            return _MockImage()
+            return _MockImage(size=(self.w, self.h))
         def read(self, *args, **kwargs):
             try:
                 import js
                 if hasattr(js, 'writePinToKMV'):
                     js.writePinToKMV('DISPLAY_CAMERA', '1')
+                    js.writePinToKMV('CAMERA_CLOSE', '0')
             except Exception:
                 pass
-            return (True, _MockImage())
+            return _MockImage(size=(self.w, self.h))
         def width(self, *args, **kwargs): return self.w
         def height(self, *args, **kwargs): return self.h
-        def close(self, *args, **kwargs): pass
-        def config(self, *args, **kwargs): pass
+        def close(self, *args, **kwargs):
+            try:
+                import js
+                if hasattr(js, 'writePinToKMV'):
+                    js.writePinToKMV('CAMERA_CLOSE', '1')
+                    js.writePinToKMV('DISPLAY_CAMERA', '0')
+            except Exception:
+                pass
+        def config(self, *args, **kwargs):
+            try:
+                size = kwargs.get('size', args[0] if len(args) > 0 else None)
+                if isinstance(size, (tuple, list)) and len(size) >= 2:
+                    self.w = int(size[0])
+                    self.h = int(size[1])
+                    import js
+                    if hasattr(js, 'writePinToKMV'):
+                        js.writePinToKMV('CAMERA_RESOLUTION', f"1,{self.w},{self.h}")
+            except Exception:
+                pass
         def __getattr__(self, name): return lambda *args, **kwargs: None
         @property
         def camera(self): return self
@@ -1047,6 +1107,12 @@ const PIN_MAP = {
   // Draw text state
   'DRAW_TEXT': ['DRAW_TEXT', 'DISPLAY_DRAW_TEXT'],
   'DISPLAY_DRAW_TEXT': ['DRAW_TEXT', 'DISPLAY_DRAW_TEXT'],
+
+  // Camera resolution & close states
+  'CAMERA_RESOLUTION': ['CAMERA_RESOLUTION', 'SET_CAMERA_RESOLUTION'],
+  'SET_CAMERA_RESOLUTION': ['CAMERA_RESOLUTION', 'SET_CAMERA_RESOLUTION'],
+  'CAMERA_CLOSE': ['CAMERA_CLOSE', 'CLOSE_CAMERA'],
+  'CLOSE_CAMERA': ['CAMERA_CLOSE', 'CLOSE_CAMERA'],
 }
 
 // 6. ฟังก์ชันอ่านและเขียนค่า Pin / Switch สำหรับติดต่อกับ Simulator

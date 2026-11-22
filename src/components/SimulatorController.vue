@@ -78,6 +78,10 @@ export default {
 
         // ส่งสถานะ DRAW_TEXT เริ่มต้น (0) ไปยัง Iframe
         this.writePinToKMV("DRAW_TEXT", "0")
+
+        // ส่งสถานะ CAMERA_RESOLUTION และ CAMERA_CLOSE เริ่มต้น (0) ไปยัง Iframe
+        this.writePinToKMV("CAMERA_RESOLUTION", "0")
+        this.writePinToKMV("CAMERA_CLOSE", "0")
       }
     },
     writePinToKMV(pin, val) {
@@ -121,6 +125,18 @@ export default {
           iframeWin.setPinState("DRAW_TEXT", val)
           if (typeof iframeWin.setDrawText === "function") {
             try { iframeWin.setDrawText(val) } catch (e) {}
+          }
+        }
+        if (pin === "CAMERA_RESOLUTION" || pin === "SET_CAMERA_RESOLUTION") {
+          iframeWin.setPinState("CAMERA_RESOLUTION", val)
+          if (typeof iframeWin.setCameraResolution === "function") {
+            try { iframeWin.setCameraResolution(val) } catch (e) {}
+          }
+        }
+        if (pin === "CAMERA_CLOSE" || pin === "CLOSE_CAMERA") {
+          iframeWin.setPinState("CAMERA_CLOSE", val)
+          if (typeof iframeWin.setCameraClose === "function") {
+            try { iframeWin.setCameraClose(val) } catch (e) {}
           }
         }
         if (pin === "BOARD" || pin === "BOARD_VER" || pin === "BOARD_TYPE") {

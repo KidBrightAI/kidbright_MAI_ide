@@ -16,8 +16,7 @@ python.pythonGenerator.forBlock['maix4_camera_resolution'] = function (block, ge
   var value_height = generator.valueToCode(block, 'height', python.Order.ATOMIC) || '240'
 
   // Initialize camera object 'cam'
-  // 3 for RGB? usually default.
-  return `cam = camera.Camera(${value_width}, ${value_height}, 3)\n`
+  return `try:\n  import js\n  if hasattr(js, 'writePinToKMV'):\n    js.writePinToKMV('CAMERA_RESOLUTION', '1,%s,%s' % (str(int(${value_width})), str(int(${value_height}))))\nexcept Exception:\n  pass\ncam = camera.Camera(int(${value_width}), int(${value_height}))\n`
 }
 
 python.pythonGenerator.forBlock['maix4_camera_capture'] = function (block, generator) {
@@ -28,7 +27,7 @@ python.pythonGenerator.forBlock['maix4_camera_capture'] = function (block, gener
 }
 
 python.pythonGenerator.forBlock['maix4_camera_close'] = function (block, generator) {
-  return 'cam.close()\n'
+  return "try:\n  import js\n  if hasattr(js, 'writePinToKMV'):\n    js.writePinToKMV('CAMERA_CLOSE', '1')\n    js.writePinToKMV('DISPLAY_CAMERA', '0')\nexcept Exception:\n  pass\ncam.close()\n"
 }
 
 // Display

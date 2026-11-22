@@ -143,6 +143,11 @@
     <p id="DRAW_TEXT_Y">0</p>
     <p id="DRAW_TEXT_COLOR">0</p>
     <p id="DRAW_TEXT_SCALE">0</p>
+    <p id="CAMERA_RESOLUTION">0</p>
+    <p id="CAMERA_RESOLUTION_STATUS">0</p>
+    <p id="CAMERA_WIDTH">0</p>
+    <p id="CAMERA_HEIGHT">0</p>
+    <p id="CAMERA_CLOSE">0</p>
     <p id="Board">1</p>
     <p id="Board_12">1</p>
     <p id="BoardVersion">1</p>
@@ -476,6 +481,57 @@
         console.log(`[Iframe KMV Draw Text Updated] Status: ${dtStatus}, Text: "${dtText}", X: ${dtX}, Y: ${dtY}, Color: ${dtColor}, Scale: ${dtScale}`);
       }
 
+      // จัดการสถานะตั้งค่าความละเอียดกล้อง Set Camera Resolution (0=ไม่ได้เรียกใช้, 1,width,height=เรียกใช้)
+      if (pin === "CAMERA_RESOLUTION" || pin === "SET_CAMERA_RESOLUTION") {
+        var crEl = document.getElementById("CAMERA_RESOLUTION");
+        if (crEl) crEl.innerHTML = String(value);
+
+        var crStatus = "0";
+        var crWidth = "0";
+        var crHeight = "0";
+
+        if (String(value) === "0" || value === 0 || value === false) {
+          crStatus = "0";
+        } else {
+          var crStr = String(value);
+          var crParts = crStr.split(",");
+          if (crParts.length >= 3) {
+            crStatus = crParts[0] || "1";
+            crWidth = crParts[1] || "0";
+            crHeight = crParts[2] || "0";
+          } else if (crParts.length === 2) {
+            crStatus = "1";
+            crWidth = crParts[0] || "0";
+            crHeight = crParts[1] || "0";
+          } else {
+            crStatus = crStr;
+          }
+        }
+
+        var crStatusEl = document.getElementById("CAMERA_RESOLUTION_STATUS");
+        if (crStatusEl) crStatusEl.innerHTML = crStatus;
+        var crWidthEl = document.getElementById("CAMERA_WIDTH");
+        if (crWidthEl) crWidthEl.innerHTML = crWidth;
+        var crHeightEl = document.getElementById("CAMERA_HEIGHT");
+        if (crHeightEl) crHeightEl.innerHTML = crHeight;
+
+        console.log(`[Iframe KMV Camera Resolution Updated] Status: ${crStatus}, Width: ${crWidth}, Height: ${crHeight}`);
+      }
+
+      // จัดการสถานะปิดกล้อง Camera Close (1=เรียกใช้ปิดกล้อง, 0=ไม่ได้เรียกใช้)
+      if (pin === "CAMERA_CLOSE" || pin === "CLOSE_CAMERA") {
+        var ccVal = (value === 1 || value === "1" || value === true || String(value).toLowerCase() === "true") ? "1" : "0";
+        var ccEl = document.getElementById("CAMERA_CLOSE");
+        if (ccEl) ccEl.innerHTML = ccVal;
+        if (ccVal === "1") {
+          var dispCamEl2 = document.getElementById("DISPLAY_CAMERA");
+          if (dispCamEl2) dispCamEl2.innerHTML = "0";
+          var camEl2 = document.getElementById("CAMERA");
+          if (camEl2) camEl2.innerHTML = "0";
+        }
+        console.log(`[Iframe KMV Camera Close Updated] State: ${ccVal} (1=Closed, 0=Normal)`);
+      }
+
       // จัดการค่าเลือกบอร์ด (Select a Board: ซ้าย=1, ขวา=2, เริ่มต้น=1)
       if (pin === "BOARD" || pin === "BOARD_VER" || pin === "BOARD_TYPE" || pin === "Board") {
         var boardEl = document.getElementById("Board");
@@ -524,6 +580,28 @@
 
             console.log("---------DRAW_TEXT-------- " + value);
           }
+          else if (pin === "CAMERA_RESOLUTION" || pin === "SET_CAMERA_RESOLUTION") {
+            try { gameInstance.SendMessage("[ComunicationIDE]", "SetPinState", pin + ":" + value); } catch (e) { }
+            try { gameInstance.SendMessage("[ComunicationIDE]", "SetPinState", "CAMERA_RESOLUTION:" + value); } catch (e) { }
+            try { gameInstance.SendMessage("[ComunicationIDE]", "SetCameraResolution", String(value)); } catch (e) { }
+            try { gameInstance.SendMessage("GameManager", "SetCameraResolution", String(value)); } catch (e) { }
+            try { gameInstance.SendMessage("KMV_Webcam", "SetCameraResolution", String(value)); } catch (e) { }
+          }
+          else if (pin === "CAMERA_CLOSE" || pin === "CLOSE_CAMERA") {
+            var isClosed = (value == "1" || value == 1 || value === true);
+            var closeVal = isClosed ? "1" : "0";
+            try { gameInstance.SendMessage("[ComunicationIDE]", "SetPinState", pin + ":" + closeVal); } catch (e) { }
+            try { gameInstance.SendMessage("[ComunicationIDE]", "SetPinState", "CAMERA_CLOSE:" + closeVal); } catch (e) { }
+            try { gameInstance.SendMessage("[ComunicationIDE]", "CameraClose", closeVal); } catch (e) { }
+            try { gameInstance.SendMessage("GameManager", "CameraClose", isClosed ? 1 : 0); } catch (e) { }
+            if (isClosed) {
+              try { gameInstance.SendMessage("[ComunicationIDE]", "SetPinState", "DISPLAY_CAMERA:0"); } catch (e) { }
+              try { gameInstance.SendMessage("GameManager", "EnableWebcam", 0); } catch (e) { }
+              try { gameInstance.SendMessage("GameManager", "EnableWebcam", false); } catch (e) { }
+              try { gameInstance.SendMessage("[ComunicationIDE]", "EnableWebcam", "0"); } catch (e) { }
+              try { gameInstance.SendMessage("KMV_Webcam", "EnableWebcam", 0); } catch (e) { }
+            }
+          }
           else if (pin === "BOARD" || pin === "BOARD_VER" || pin === "BOARD_TYPE" || pin === "Board") {
             try { gameInstance.SendMessage("[ComunicationIDE]", "SetPinState", pin + ":" + value); } catch (e) { }
             try { gameInstance.SendMessage("[ComunicationIDE]", "SetBoardVersion", String(value)); } catch (e) { }
@@ -562,6 +640,25 @@
         window.setPinState("DRAW_TEXT", String(statusOrVal !== undefined ? statusOrVal : "0"));
       }
     };
+
+    // ฟังก์ชันเฉพาะสำหรับตั้งค่าความละเอียดกล้อง Set Camera Resolution (0=ไม่ได้เรียกใช้, หรือ 1,width,height)
+    window.setCameraResolution = function (statusOrVal, width, height) {
+      if (arguments.length >= 3) {
+        var valStr = String(statusOrVal) + "," + String(width !== undefined ? width : "0") + "," + String(height !== undefined ? height : "0");
+        window.setPinState("CAMERA_RESOLUTION", valStr);
+      } else if (arguments.length === 2) {
+        var valStr2 = "1," + String(statusOrVal !== undefined ? statusOrVal : "0") + "," + String(width !== undefined ? width : "0");
+        window.setPinState("CAMERA_RESOLUTION", valStr2);
+      } else {
+        window.setPinState("CAMERA_RESOLUTION", String(statusOrVal !== undefined ? statusOrVal : "0"));
+      }
+    };
+
+    // ฟังก์ชันเฉพาะสำหรับปิดกล้อง Camera Close (1=ปิดกล้อง, 0=ปกติ)
+    window.setCameraClose = function (value) {
+      window.setPinState("CAMERA_CLOSE", String(value === undefined ? "1" : value));
+    };
+    window.cameraClose = window.setCameraClose;
 
     // ฟังก์ชันเฉพาะสำหรับเลือกบอร์ด 1 (ซ้าย) หรือ 2 (ขวา), ค่าเริ่มต้น 1
     window.setBoard = function (boardNum) {
