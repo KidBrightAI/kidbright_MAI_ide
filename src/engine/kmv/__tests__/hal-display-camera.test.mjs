@@ -205,6 +205,8 @@ test('camera: first read opens the default stream once, a new size re-sends, clo
   assert.equal(s.hal.camera_read(), 42)
   s.hal.camera_close()
   assert.deepEqual(strip(s.flush()), [{ t: 'camera.stream', source: 'webcam', fps: 0 }])
+  s.hal.reset()
+  assert.equal(s.hal.camera_read(), 0, 'a new run does not see the last frame of the previous one')
 })
 
 test('camera fallback opens getUserMedia only when frames are needed and Unity sends none', async () => {

@@ -49,12 +49,14 @@ export class CameraSource {
     this.bridge.send({ t: 'camera.stream', source: this.request.source, fps: 0 })
   }
 
-  // ปิดเฉพาะฝั่ง IDE ใช้ตอนกดหยุด เพราะ stop ของ bridge ล้างกล้องฝั่ง Unity อยู่แล้ว
+  // ปิดเฉพาะฝั่ง IDE ใช้ตอนเริ่มรันและกดหยุด เพราะ stop ของ bridge ล้างกล้องฝั่ง Unity อยู่แล้ว
+  // ลืมภาพล่าสุดด้วย ไม่อย่างนั้นรอบใหม่จะได้ภาพค้างจากรอบก่อน (ขนาดหรือฉากอาจไม่ตรงกับที่โค้ดใหม่เปิด)
   reset() {
     this._disarmFallback()
     this._stopLocal()
     this.streaming = false
     this.request = { ...DEFAULT_REQUEST }
+    this.latest = null
   }
 
   frameId() {
