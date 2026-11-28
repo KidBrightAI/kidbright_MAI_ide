@@ -28,7 +28,7 @@ Feature ต้องคำนวณเหมือนกันทุกตัว
 | 1 | ตัวจำแนก KNN, SVC, MLP ใน JavaScript พร้อมเทสต์ | เสร็จ 2026-11-28 |
 | 2 | `landmark_classifier.py` สำหรับบอร์ด ทำนายตรงกับ JavaScript | เสร็จ 2026-11-28 |
 | 3 | feature ของมือ JavaScript และ Python ตรงกัน | เสร็จ 2026-11-28 |
-| 4 | MediaPipe มือใน worker และสกัด feature จากภาพในชุดข้อมูล | |
+| 4 | MediaPipe มือใน worker และสกัด feature จากภาพในชุดข้อมูล | เสร็จ 2026-11-28 |
 | 5 | โหนดใน Designer, เทรนในหน้า Train, เก็บ `model.json`, ข้อความสองภาษา | |
 | 6 | `classifier_runtime.py` ของ MaixCAM ใช้ทาง landmark | |
 | 7 | ซิม KMV ใช้โมเดล landmark กับบล็อก classify เดิม | |

@@ -2,9 +2,10 @@ import { ALL_FORMATS } from "./base.js"
 import NcnnInt8 from "./ncnn-int8.js"
 import Cvimodel from "./cvimodel.js"
 import NumpyFp32 from "./numpy-fp32.js"
+import LandmarkJson from "./landmark-json.js"
 
 // Register every format class here so base.removeStaleFS sees every ext.
-ALL_FORMATS.push(NcnnInt8, Cvimodel, NumpyFp32)
+ALL_FORMATS.push(NcnnInt8, Cvimodel, NumpyFp32, LandmarkJson)
 
 /**
  * Pick the right format for a project that's being converted / deployed.
@@ -41,4 +42,4 @@ export function pickByType(typeTag) {
   return NcnnInt8
 }
 
-export { NcnnInt8, Cvimodel, NumpyFp32 }
+export { NcnnInt8, Cvimodel, NumpyFp32, LandmarkJson }
