@@ -37,8 +37,8 @@
     'ccffff 66ffff 33ccff 3366ff 3333ff 000099 000066',
     'ccccff 9999ff 6666cc 6633ff 6600cc 333399 330099',
     'ffccff ff99ff cc66cc cc33cc 993399 663366 330033',
-  ].join(' ').split(' ').map(function (h) {
-    return '#' + h
+  ].join(' ').split(' ').map(function (hex) {
+    return '#' + hex
   })
 
   // ค่าเริ่มต้นของข้อความเมื่อไม่ได้ระบุสี ตรงกับ simulator.js เดิม
