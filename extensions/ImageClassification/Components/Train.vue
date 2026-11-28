@@ -13,7 +13,9 @@
           :pipeline="pipeline"
           :browser-busy="browserBusy"
           :browser-status="browserStatus"
+          :can-try="hasLandmarkModel"
           @update:pipeline="setPipeline"
+          @try="tryOpen = true"
           @train="train"
           @test="test"
           @download="download"
@@ -76,6 +78,10 @@
         </div>
       </Pane>
     </Splitpanes>    
+    <TryLandmarkModelDialog
+      v-model:isDialogVisible="tryOpen"
+      :detector-for="detectorFor"
+    />
   </div>
 </template>
 
@@ -89,6 +95,7 @@ import TrainingToolbar from "@/components/TrainingToolbar.vue"
 import AccuracyMatrixChart from "@/components/charts/AccuracyMatrixChart.vue"
 import LossMatrixChart from "@/components/charts/LossMatrixChart.vue"
 import MessageLog from "@/components/MessageLog.vue"
+import TryLandmarkModelDialog from "@/components/dialog/TryLandmarkModelDialog.vue"
 
 import { Splitpanes, Pane } from 'splitpanes'
 import 'splitpanes/dist/splitpanes.css'
@@ -117,6 +124,8 @@ const browserBusy = ref(false)
 const browserStatus = ref('')
 const pipeline = computed(() => (workspaceStore.trainConfig?.pipeline === 'landmark' ? 'landmark' : 'cnn'))
 const isV831 = computed(() => workspaceStore.currentBoard?.id === 'kidbright-mai')
+const hasLandmarkModel = computed(() => workspaceStore.model?.type === 'json')
+const tryOpen = ref(false)
 
 const tab = ref(0)
 const selectedMenu = ref(0)

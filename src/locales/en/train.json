@@ -38,6 +38,7 @@
       "hand": "hands",
       "face": "faces",
       "body": "people"
-    }
+    },
+    "try": "Try the model"
   }
 }

@@ -27,9 +27,13 @@ let props = defineProps({
     type: String,
     default: '',
   },
+  canTry: {
+    type: Boolean,
+    default: false,
+  },
 })
 
-let emits = defineEmits(['train', 'terminate', 'test', 'download', 'update:pipeline'])
+let emits = defineEmits(['train', 'terminate', 'test', 'download', 'update:pipeline', 'try'])
 
 const inBrowser = computed(() => props.pipelines && props.pipeline === 'landmark')
 
@@ -113,6 +117,18 @@ onMounted(() => {
           @click="$emit('train')"
         >
           {{ $t('train.browser.train') }}
+        </VBtn>
+        <VBtn
+          rounded
+          class="ms-2"
+          color="primary"
+          variant="flat"
+          size="large"
+          style="min-width: 140px;"
+          :disabled="!canTry || browserBusy"
+          @click="$emit('try')"
+        >
+          {{ $t('train.browser.try') }}
         </VBtn>
         <span class="ms-4 text-white text-body-2">{{ browserStatus }}</span>
       </template>

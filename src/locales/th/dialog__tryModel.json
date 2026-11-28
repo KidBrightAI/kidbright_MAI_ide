@@ -1,0 +1,12 @@
+{
+  "tryModel": {
+    "title": "ลองโมเดล",
+    "camera": "กล้อง",
+    "image": "เลือกภาพ",
+    "loading": "กำลังโหลด…",
+    "noCamera": "เปิดกล้องไม่ได้ ลองเลือกภาพแทน",
+    "notFound": "ไม่เจอ{what}",
+    "result": "{label} ({percent}%)",
+    "failed": "ลองโมเดลไม่ได้: {error}"
+  }
+}
