@@ -9,10 +9,10 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 
-function loadGenerators(board) {
+function loadGenerators(board, labels = ['dog', 'cat']) {
   const code = fs.readFileSync(path.join(ROOT, 'boards', board, 'blocks', 'generators_ai.js'), 'utf8')
   const python = { pythonGenerator: { forBlock: {} }, Order: { ATOMIC: 0, CONDITIONAL: 15 } }
-  const workspaceStore = { labels: [{ label: 'dog' }, { label: 'cat' }], model: { hash: 'abc' } }
+  const workspaceStore = { labels: labels.map(label => ({ label })), model: { hash: 'abc' } }
   // eslint-disable-next-line no-new-func
   new Function('python', 'pythonGenerator', 'Blockly', 'workspaceStore', code)(python, python.pythonGenerator, {}, workspaceStore)
 
@@ -35,4 +35,15 @@ test('"class id" (the value in blocks_ai.js) reads the class number on both boar
   assert.equal(valueOf(plus, 'maix3_nn_classify_get_result', 'class_id'), '_result["class_id"] if _result else -1')
   assert.equal(valueOf(plus, 'maix3_nn_voice_get_result', 'class id'), '_result["class_id"] if _result else -1')
   assert.equal(valueOf(plus, 'maix3_nn_voice_get_result', 'probability'), '_result["probability"] if _result else 0.0')
+})
+
+test('labels are in the server class order (Python sort of the bare names) and safely quoted', () => {
+  for (const board of ['kidbright-mai', 'kidbright-mai-plus']) {
+    const forBlock = loadGenerators(board, ['cat 2', 'Dog', 'cat', 'say "hi"'])
+    const gen = { definitions_: {}, valueToCode: () => '' }
+    forBlock.maix3_nn_classify_load({ getFieldValue: () => '' }, gen)
+    const code = gen.definitions_.classifier_init
+    // Python: sorted(['cat 2', 'Dog', 'cat', 'say "hi"']) == ['Dog', 'cat', 'cat 2', 'say "hi"']
+    assert.ok(code.includes('_labels = ["Dog", "cat", "cat 2", "say \\"hi\\""]'), `${board}: ${code}`)
+  }
 })

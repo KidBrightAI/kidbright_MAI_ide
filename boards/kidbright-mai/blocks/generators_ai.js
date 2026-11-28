@@ -8,8 +8,13 @@
 // hardcoded Python strings in here. The classify/yolo result shape is the
 // same as on kidbright-mai-plus so block-side code is portable across boards.
 
+// Sort the names, then quote them. The server numbers classes with
+// model_label.sort() on the bare names; sorting the quoted strings put
+// "cat 2" before "cat" (a space sorts before the closing quote), so the
+// board showed each of those two labels for the other class.
+// JSON.stringify also escapes quotes inside a label for Python.
 const _labelsList = () =>
-  workspaceStore.labels.map(lb => `"${lb.label}"`).sort().join(", ")
+  workspaceStore.labels.map(lb => String(lb.label)).sort().map(name => JSON.stringify(name)).join(", ")
 
 
 // ------------------------------------------------------------- image classify
