@@ -67,6 +67,8 @@
     "svc": "SVC (เส้นตรง)",
     "mlp": "MLP (โครงข่ายประสาท)",
     "euclidean": "ระยะตรง (Euclidean)",
-    "cosine": "มุม (Cosine)"
+    "cosine": "มุม (Cosine)",
+    "face": "หน้า (478 จุด)",
+    "body": "ร่างกาย (17 จุด)"
   }
 }

@@ -8,7 +8,18 @@ import json
 import math
 
 FORMAT = 'kbmai-feature-classifier'
-FEATURE_DIMS = {'hand21': 40}
+
+# 97 จุดจาก 478 จุดของหน้า ลำดับเดียวกับ FACE_POINTS ใน src/engine/landmarks/features.js
+FACE_POINTS = (
+    61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 185, 40, 39, 37, 0, 267, 269, 270, 409,
+    78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 191, 80, 81, 82, 13, 312, 311, 310, 415,
+    33, 7, 163, 144, 145, 153, 154, 155, 133, 246, 161, 160, 159, 158, 157, 173,
+    263, 249, 390, 373, 374, 380, 381, 382, 362, 466, 388, 387, 386, 385, 384, 398,
+    46, 53, 52, 65, 55, 70, 63, 105, 66, 107,
+    276, 283, 282, 295, 285, 300, 293, 334, 296, 336,
+    1, 10, 152, 234, 454,
+)
+FEATURE_DIMS = {'hand21': 40, 'face97': len(FACE_POINTS) * 2, 'pose17': 51}
 
 
 # ------------------------------------------------------------------ feature
@@ -40,9 +51,100 @@ def hand21_features(points):
     return out
 
 
+def face97_features(points):
+    """หน้า 478 จุด [(x, y[, z]), ...] เป็น 194 ค่า เหมือน face97Features ใน IDE
+
+    จุดกึ่งกลางหางตา (33, 263) เป็นศูนย์กลาง หมุนให้เส้นหางตาอยู่แนวนอน หารด้วยความยาวยกกำลังสอง
+    """
+    ax = points[33][0]
+    ay = points[33][1]
+    bx = points[263][0]
+    by = points[263][1]
+    cx = (ax + bx) / 2
+    cy = (ay + by) / 2
+    ex = bx - ax
+    ey = by - ay
+    s = ex * ex + ey * ey
+    if s == 0:
+        s = 1
+    out = []
+    for i in FACE_POINTS:
+        dx = points[i][0] - cx
+        dy = points[i][1] - cy
+        out.append((dx * ex + dy * ey) / s)
+        out.append((dy * ex - dx * ey) / s)
+    return out
+
+
+def _pose_seen(points, i):
+    return points[i][0] >= 0 and points[i][1] >= 0
+
+
+def _pose_mid(points, a, b):
+    if _pose_seen(points, a) and _pose_seen(points, b):
+        return ((points[a][0] + points[b][0]) / 2, (points[a][1] + points[b][1]) / 2)
+    return None
+
+
+def _pose_mean(points):
+    sx = 0.0
+    sy = 0.0
+    n = 0
+    for i in range(17):
+        if not _pose_seen(points, i):
+            continue
+        sx += points[i][0]
+        sy += points[i][1]
+        n += 1
+    return (sx / n, sy / n) if n else (0, 0)
+
+
+def _pose_spread(points, centre):
+    s = 0.0
+    for i in range(17):
+        if not _pose_seen(points, i):
+            continue
+        dx = points[i][0] - centre[0]
+        dy = points[i][1] - centre[1]
+        dist = math.sqrt(dx * dx + dy * dy)
+        if dist > s:
+            s = dist
+    return s
+
+
+def _pose_frame(points):
+    """จุดศูนย์กลาง (กึ่งกลางสะโพก หรือไหล่ หรือค่าเฉลี่ย) และขนาด (ความยาวลำตัว หรือระยะไกลสุด) เหมือน IDE"""
+    hips = _pose_mid(points, 11, 12)
+    shoulders = _pose_mid(points, 5, 6)
+    centre = hips or shoulders or _pose_mean(points)
+    if hips and shoulders:
+        dx = shoulders[0] - hips[0]
+        dy = shoulders[1] - hips[1]
+        s = math.sqrt(dx * dx + dy * dy)
+    else:
+        s = _pose_spread(points, centre)
+    return centre[0], centre[1], (s if s > 0 else 1)
+
+
+def pose17_features(points):
+    """ร่างกาย 17 จุด (COCO, มองไม่เห็นเป็น -1) เป็น 51 ค่า เหมือน pose17Features ใน IDE"""
+    cx, cy, s = _pose_frame(points)
+    out = []
+    for i in range(17):
+        if _pose_seen(points, i):
+            out.extend(((points[i][0] - cx) / s, (points[i][1] - cy) / s, 1))
+        else:
+            out.extend((0, 0, 0))
+    return out
+
+
 def compute_features(kind, points):
     if kind == 'hand21':
         return hand21_features(points)
+    if kind == 'face97':
+        return face97_features(points)
+    if kind == 'pose17':
+        return pose17_features(points)
     raise ValueError('unknown feature type %r' % kind)
 
 
@@ -171,7 +273,9 @@ class LandmarkClassifier:
         # ลำดับ label ของโค้ดที่ generator สร้างเรียงแบบเดียวกับตอนเทรน ใช้ชื่อจากโค้ดถ้ามี
         if labels and len(labels) == len(self.model['labels']):
             self.model = dict(self.model, labels=list(labels))
-        self.feature = (self.model.get('feature') or {}).get('type', 'hand21')
+        feature = self.model.get('feature') or {}
+        self.feature = feature.get('type', 'hand21')
+        self.landmark = feature.get('landmark', 'hand')
 
     def classify_points(self, points):
         return predict(self.model, compute_features(self.feature, points))

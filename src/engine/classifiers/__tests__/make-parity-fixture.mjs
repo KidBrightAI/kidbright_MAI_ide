@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { predict, trainClassifier } from '../index.js'
 import { createRandom, gaussian } from '../math.js'
-import { hand21Features } from '../../landmarks/features.js'
+import { face97Features, hand21Features, pose17Features } from '../../landmarks/features.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const GESTURES = ['fist', 'open', 'point']
@@ -78,7 +78,45 @@ function build() {
     return { features: x, expected }
   })
 
-  return { note: 'made by make-parity-fixture.mjs; JavaScript is the reference', features, models, cases }
+  return { note: 'made by make-parity-fixture.mjs; JavaScript is the reference', features, models, cases, ...faceAndPose() }
+}
+
+// a face: 478 points on an ellipse with noise, tilted, scaled and moved
+function syntheticFace(rand) {
+  const tilt = (rand() - 0.5) * 0.6
+  const scale = 80 + rand() * 120
+  const tx = 100 + rand() * 300
+  const ty = 100 + rand() * 200
+
+  return Array.from({ length: 478 }, (_, i) => {
+    const a = (i / 478) * Math.PI * 2
+    const r = 0.3 + 0.7 * rand()
+    const x = Math.cos(a) * r * 0.8
+    const y = Math.sin(a) * r
+    const rx = x * Math.cos(tilt) - y * Math.sin(tilt)
+    const ry = x * Math.sin(tilt) + y * Math.cos(tilt)
+
+    return [tx + scale * rx, ty + scale * ry, gaussian(rand)]
+  })
+}
+
+// a body: 17 points; hide lists the keypoints the board would report as -1
+function syntheticBody(rand, hide = []) {
+  return Array.from({ length: 17 }, (_, k) => (hide.includes(k) ? [-1, -1] : [100 + rand() * 200, 50 + k * 20 + rand() * 10]))
+}
+
+// separate random stream, so adding these cases left the hand cases and models as they were
+function faceAndPose() {
+  const rand = createRandom(4242)
+  const face = [0, 1, 2].map(() => syntheticFace(rand)).map(p => ({ points: p, expected: face97Features(p) }))
+  const flatEyes = syntheticFace(rand)
+  flatEyes[263] = [...flatEyes[33]]
+  face.push({ points: flatEyes, expected: face97Features(flatEyes) })
+  const pose = [[], [11, 12], [11, 12, 5, 6], [0, 1, 2, 3, 4], Array.from({ length: 17 }, (_, k) => k)]
+    .map(hide => syntheticBody(rand, hide))
+    .map(p => ({ points: p, expected: pose17Features(p) }))
+
+  return { face, pose }
 }
 
 const fixture = build()

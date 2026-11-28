@@ -5,7 +5,7 @@ import { trainInWorker } from '../classifiers/train-in-worker.js'
 import { extractFeatures } from './detector.js'
 import { FEATURE_SPECS } from './features.js'
 
-export const FEATURE_BY_LANDMARK = Object.freeze({ hand: 'hand21' })
+export const FEATURE_BY_LANDMARK = Object.freeze({ hand: 'hand21', face: 'face97', body: 'pose17' })
 
 // ค่าจากโหนด FeatureClassifier ใน Designer → ค่าตั้งของตัวจำแนก
 export function classifierOptions(config) {

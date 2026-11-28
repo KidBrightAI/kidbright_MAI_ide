@@ -67,6 +67,8 @@
     "svc": "SVC (linear)",
     "mlp": "MLP (neural network)",
     "euclidean": "Euclidean",
-    "cosine": "Cosine"
+    "cosine": "Cosine",
+    "face": "Face (478 points)",
+    "body": "Body (17 points)"
   }
 }

@@ -3,7 +3,7 @@
 // Run: node --test src/engine/landmarks/__tests__/
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { bestHand, extractFeatures, LandmarkDetector } from '../detector.js'
+import { bestObject, extractFeatures, LandmarkDetector } from '../detector.js'
 import { hand21Features } from '../features.js'
 
 const HAND = Array.from({ length: 21 }, (_, i) => [100 + (i % 5) * 7 + i, 200 - i * 6, 0])
@@ -17,7 +17,7 @@ function fakeWorker(hands) {
       Promise.resolve().then(() => {
         if (msg.type === 'init') w.onmessage({ data: { type: 'ready', id: msg.id, ms: 1 } })
         else if (msg.image === 'broken') w.onmessage({ data: { type: 'error', id: msg.id, error: 'cannot decode' } })
-        else w.onmessage({ data: { type: 'result', id: msg.id, w: 640, h: 480, hands: hands(msg.image) } })
+        else w.onmessage({ data: { type: 'result', id: msg.id, w: 640, h: 480, objects: hands(msg.image) } })
       })
     },
     terminate() {
@@ -30,9 +30,9 @@ function fakeWorker(hands) {
 
 test('init once, detect waits for init, errors reject only their request', async () => {
   let worker = null
-  const det = new LandmarkDetector({ createWorker: () => (worker = fakeWorker(() => [{ points: HAND, handedness: 'Left', score: 0.9 }])) })
+  const det = new LandmarkDetector({ createWorker: () => (worker = fakeWorker(() => [{ points: HAND, label: 'Left', score: 0.9 }])) })
   const r = await det.detect('img-1')
-  assert.equal(r.hands.length, 1)
+  assert.equal(r.objects.length, 1)
   await det.detect('img-2')
   assert.equal(worker.posted.filter(p => p.msg.type === 'init').length, 1)
   await assert.rejects(det.detect('broken'), /cannot decode/)
@@ -43,10 +43,10 @@ test('init once, detect waits for init, errors reject only their request', async
   assert.ok(worker.terminated)
 })
 
-test('bestHand takes the highest score', () => {
-  assert.equal(bestHand({ hands: [] }), null)
-  assert.equal(bestHand(null), null)
-  assert.equal(bestHand({ hands: [{ score: 0.2, id: 'a' }, { score: 0.8, id: 'b' }] }).id, 'b')
+test('bestObject takes the highest score', () => {
+  assert.equal(bestObject({ objects: [] }), null)
+  assert.equal(bestObject(null), null)
+  assert.equal(bestObject({ objects: [{ score: 0.2, id: 'a' }, { score: 0.8, id: 'b' }] }).id, 'b')
 })
 
 test('extractFeatures: features per image, skips images without a hand or label, reuses the cache', async () => {

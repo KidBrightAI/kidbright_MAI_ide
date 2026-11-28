@@ -5,7 +5,8 @@
 import { cameraSource } from '../camera.js'
 import { classifyResult, decodeSlimYoloV2, decodeYolo11, toImageSpace } from './decode.js'
 import { predict as predictFeatures } from '../../classifiers/index.js'
-import { bestHand, LandmarkDetector } from '../../landmarks/detector.js'
+import { bestObject } from '../../landmarks/detector.js'
+import { createDetector } from '../../landmarks/detectors.js'
 import { computeFeatures } from '../../landmarks/features.js'
 
 export const WORKER_URL = '/src/static/KMV/kmv-vision-worker.js'
@@ -49,7 +50,7 @@ export function modelSpec({ projectType, modelType, boardId, mud } = {}) {
   return null
 }
 
-// classifier_runtime.py ของ MaixCAM คืนค่านี้เมื่อไม่เจอมือ
+// classifier_runtime.py ของ MaixCAM คืนค่านี้เมื่อไม่เจอมือ หน้า หรือคน
 const NO_LANDMARKS = Object.freeze({ label: 'None', class_id: -1, probability: 0 })
 
 function firstOutput(outputs) {
@@ -81,8 +82,9 @@ async function frameImage(frame) {
 export class VisionRuntime {
   constructor({ camera, modelSource, createWorker, createLandmarkDetector, frameToImage, log } = {}) {
     this.camera = camera
-    this.createLandmarkDetector = createLandmarkDetector || (() => new LandmarkDetector())
+    this.createLandmarkDetector = createLandmarkDetector || (kind => createDetector(kind))
     this.landmarks = null
+    this.landmarksKind = null
     this.landmarkModel = null
     this.modelSource = modelSource || (async () => null)
     this.createWorker = createWorker || (() => new Worker(WORKER_URL))
@@ -171,7 +173,11 @@ export class VisionRuntime {
     markChecked()
     const feature = this.landmarkModel.feature || { type: 'hand21', landmark: 'hand' }
     this.spec = { task: 'classify', pipeline: 'landmark', landmark: feature.landmark || 'hand', featureType: feature.type }
-    if (!this.landmarks) this.landmarks = this.createLandmarkDetector()
+    if (!this.landmarks || this.landmarksKind !== this.spec.landmark) {
+      if (this.landmarks && this.landmarks.dispose) this.landmarks.dispose()
+      this.landmarks = this.createLandmarkDetector(this.spec.landmark)
+      this.landmarksKind = this.spec.landmark
+    }
     await this.landmarks.init(this.spec.landmark)
     this.loadedKey = source.key || null
     this.status = 'ready'
@@ -180,10 +186,10 @@ export class VisionRuntime {
   async _runLandmarkFrame(frame) {
     const image = await this.frameToImage(frame)
     if (!image) return
-    const hand = bestHand(await this.landmarks.detect(image))
+    const found = bestObject(await this.landmarks.detect(image))
     let result = NO_LANDMARKS
-    if (hand) {
-      const r = predictFeatures(this.landmarkModel, computeFeatures(this.spec.featureType, hand.points))
+    if (found) {
+      const r = predictFeatures(this.landmarkModel, computeFeatures(this.spec.featureType, found.points))
       result = { class_id: r.class_id, label: this.labels[r.class_id] ?? r.label, probability: r.probability }
     }
     this.latest = { frameId: frame.id, landmarkResult: result }

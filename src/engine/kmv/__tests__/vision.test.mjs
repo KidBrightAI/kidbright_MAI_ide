@@ -264,7 +264,7 @@ test('designer landmark models: MediaPipe points in, the same prediction as the 
       detect: async image => {
         detected.push(['detect', image])
 
-        return { hands }
+        return { objects: hands }
       },
     }),
     frameToImage: async frame => `frame-${frame.id}`,

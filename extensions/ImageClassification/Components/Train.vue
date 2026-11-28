@@ -94,7 +94,7 @@ import { Splitpanes, Pane } from 'splitpanes'
 import 'splitpanes/dist/splitpanes.css'
 import { onMounted } from 'vue'
 import { useDatasetStore } from '@/store/dataset'
-import { LandmarkDetector } from '@/engine/landmarks/detector'
+import { createDetector } from '@/engine/landmarks/detectors'
 import { trainLandmarkModel } from '@/engine/landmarks/train-landmark'
 import { LandmarkJson } from '@/engine/model-formats'
 
@@ -104,9 +104,14 @@ const datasetStore = useDatasetStore()
 const { t } = useI18n()
 
 // Landmarks + a classifier train in the browser; the CNN trains on Colab.
-// MediaPipe loads once per page, and features are cached per image so a
-// retrain with another classifier does not look for the hands again.
-let detector = null
+// Each landmark model loads once per page, and features are cached per
+// image so a retrain with another classifier does not look again.
+const detectors = new Map()
+const detectorFor = kind => {
+  if (!detectors.has(kind)) detectors.set(kind, createDetector(kind))
+
+  return detectors.get(kind)
+}
 const featureCache = new Map()
 const browserBusy = ref(false)
 const browserStatus = ref('')
@@ -126,8 +131,8 @@ const setPipeline = async kind => {
 const log = msg => serverStore.messagesLog.push(`[${new Date().toLocaleString()}]: ${msg}`)
 const percent = v => `${Math.round((v || 0) * 100)}%`
 
-const logReport = out => {
-  if (out.skipped.length) log(t('train.browser.skipped', { count: out.skipped.length }))
+const logReport = (out, what) => {
+  if (out.skipped.length) log(t('train.browser.skipped', { count: out.skipped.length, what }))
   if (out.missing.length) log(t('train.browser.missingClass', { labels: out.missing.join(', ') }))
   if (!out.report) return
   const { train: tr, validation: va } = out.report
@@ -171,21 +176,21 @@ const trainInBrowser = async () => {
   serverStore.matric = []
   tab.value = 'Message'
   try {
-    detector = detector || new LandmarkDetector()
+    const what = t(`train.browser.what.${config.landmark}`)
     const out = await trainLandmarkModel({
       config,
       items,
       labels,
-      detector,
+      detector: detectorFor(config.landmark),
       cache: featureCache,
       getImage: item => datasetStore.getDataAsFile(`${item.id}.${item.ext}`),
       labelOf: item => item.class,
       onStage: stage => {
-        browserStatus.value = t(`train.browser.${stage}`, { classifier: String(config.classifier).toUpperCase(), done: 0, total: items.length })
+        browserStatus.value = t(`train.browser.${stage}`, { classifier: String(config.classifier).toUpperCase(), done: 0, total: items.length, what })
         log(browserStatus.value)
       },
       onProgress: ({ done, total }) => {
-        browserStatus.value = t('train.browser.extracting', { done, total })
+        browserStatus.value = t('train.browser.extracting', { done, total, what })
       },
       onEpoch: e => {
         serverStore.epoch = e.epoch
@@ -193,9 +198,9 @@ const trainInBrowser = async () => {
         serverStore.matric = [...serverStore.matric, { epoch: e.epoch, max_epoch: e.epochs, label: '', matric: { val_acc: e.valAcc ?? e.acc, train_loss: e.loss }, prefix: 'train_' }]
       },
     })
-    logReport(out)
+    logReport(out, what)
     if (out.model) await saveBrowserModel(out)
-    else toast.error(t('train.browser.noLandmarks'))
+    else toast.error(t('train.browser.noLandmarks', { what }))
   } catch (e) {
     console.error('[train] browser training failed', e)
     log(t('train.browser.failed', { error: e.message }))

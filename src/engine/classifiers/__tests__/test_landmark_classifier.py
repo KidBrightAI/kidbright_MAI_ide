@@ -23,6 +23,13 @@ class ParityTest(unittest.TestCase):
         for case in FX['features']:
             self.assertEqual(lc.hand21_features(case['points']), case['expected'])
 
+    def test_face_and_body_features_are_bit_identical(self):
+        for case in FX['face']:
+            self.assertEqual(lc.face97_features(case['points']), case['expected'])
+        for case in FX['pose']:
+            self.assertEqual(lc.pose17_features(case['points']), case['expected'])
+        self.assertEqual(lc.FEATURE_DIMS, {'hand21': 40, 'face97': 194, 'pose17': 51})
+
     def test_predictions_match_javascript(self):
         for case in FX['cases']:
             for kind, model in FX['models'].items():

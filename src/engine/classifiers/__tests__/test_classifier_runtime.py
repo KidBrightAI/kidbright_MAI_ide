@@ -44,8 +44,63 @@ class FakeClassifier:
         return [(1, 0.75)]
 
 
+class FakeBox:
+    def __init__(self, score, points=None):
+        self.x, self.y, self.w, self.h = 10, 20, 100, 120
+        self.score = score
+        self.points = points or []
+
+
+class FakeYOLOv8:
+    """the face detector (yolov8n_face.mud)"""
+    faces = []
+    calls = []
+
+    def __init__(self, model, dual_buff=True):
+        self.model = model
+
+    def detect(self, img, **kw):
+        FakeYOLOv8.calls.append(kw)
+        return FakeYOLOv8.faces
+
+
+class FakeFaceResult:
+    def __init__(self, points):
+        self.valid = True
+        self.points = [v for p in points for v in (p[0], p[1])]
+        self.points_z = [0] * len(points)
+
+
+class FakeFaceLandmarks:
+    face = None
+    calls = []
+
+    def __init__(self, model):
+        self.model = model
+
+    def crop_image(self, img, x, y, w, h, points):
+        return 'std' if FakeFaceLandmarks.face else None
+
+    def detect(self, img_std, conf, absolute, relative):
+        FakeFaceLandmarks.calls.append((img_std, conf, absolute, relative))
+        return FakeFaceResult(FakeFaceLandmarks.face)
+
+
+class FakeYOLO11:
+    """the pose model (yolo11n_pose.mud): points are 34 ints, -1 where hidden"""
+    people = []
+    calls = []
+
+    def __init__(self, model, dual_buff=True):
+        self.model = model
+
+    def detect(self, img, **kw):
+        FakeYOLO11.calls.append(kw)
+        return FakeYOLO11.people
+
+
 maix = types.ModuleType('maix')
-maix.nn = types.SimpleNamespace(HandLandmarks=FakeHandLandmarks, Classifier=FakeClassifier)
+maix.nn = types.SimpleNamespace(HandLandmarks=FakeHandLandmarks, Classifier=FakeClassifier, YOLOv8=FakeYOLOv8, FaceLandmarks=FakeFaceLandmarks, YOLO11=FakeYOLO11)
 sys.modules['maix'] = maix
 
 import classifier_runtime as cr  # noqa: E402
@@ -70,7 +125,7 @@ class LandmarkPathTest(unittest.TestCase):
             self.save('abc.json', model)
             clf = cr.Classifier('abc', model['labels'])
             self.assertIsNone(clf._model)
-            self.assertEqual(clf._landmarks._detector.model, '/root/models/hand_landmarks.mud')
+            self.assertEqual(clf._landmarks._find._detector.model, '/root/models/hand_landmarks.mud')
             for i, case in enumerate(FX['features'][:6]):
                 FakeHandLandmarks.hands = [FakeHand(case['points'], 0.9)]
                 got = clf.classify(object())
@@ -87,6 +142,42 @@ class LandmarkPathTest(unittest.TestCase):
         best, other = FX['features'][0]['points'], FX['features'][5]['points']
         FakeHandLandmarks.hands = [FakeHand(other, 0.3), FakeHand(best, 0.95)]
         self.assertEqual(clf.classify(object())['label'], FX['cases'][0]['expected']['knn']['label'])
+
+    def knn(self, kind, landmark, features, labels):
+        return {'format': 'kbmai-feature-classifier', 'version': 1, 'kind': 'knn', 'labels': labels,
+                'feature': {'type': kind, 'landmark': landmark}, 'scaler': None,
+                'params': {'k': 1, 'metric': 'euclidean', 'X': features, 'y': list(range(len(features)))}}
+
+    def test_face_models_use_the_face_detector_then_face_landmarks(self):
+        import landmark_classifier as lc
+        faces = [case['points'] for case in FX['face'][:2]]
+        self.save('f.json', self.knn('face97', 'face', [lc.face97_features(p) for p in faces], ['smile', 'calm']))
+        clf = cr.Classifier('f', ['smile', 'calm'])
+        self.assertEqual(clf._landmarks._find._faces.model, '/root/models/yolov8n_face.mud')
+        self.assertEqual(clf._landmarks._find._landmarks.model, '/root/models/face_landmarks.mud')
+        FakeYOLOv8.faces = []
+        self.assertEqual(clf.classify(object())['label'], 'None')
+        FakeYOLOv8.faces = [FakeBox(0.9)]
+        FakeFaceLandmarks.face = [(p[0], p[1]) for p in faces[1]]
+        self.assertEqual(clf.classify(object())['label'], 'calm')
+        self.assertEqual(FakeYOLOv8.calls[-1], {'conf_th': 0.5, 'iou_th': 0.45, 'sort': 1})
+        self.assertEqual(FakeFaceLandmarks.calls[-1], ('std', 0.5, True, False))
+        FakeFaceLandmarks.face = None
+        self.assertEqual(clf.classify(object())['label'], 'None', 'crop failed: no face')
+
+    def test_body_models_use_yolo11_pose_with_hidden_points(self):
+        import landmark_classifier as lc
+        bodies = [case['points'] for case in FX['pose'][:2]]
+        self.save('b.json', self.knn('pose17', 'body', [lc.pose17_features(p) for p in bodies], ['stand', 'wave']))
+        clf = cr.Classifier('b', ['stand', 'wave'])
+        self.assertEqual(clf._landmarks._find._detector.model, '/root/models/yolo11n_pose.mud')
+        flat = [int(v) for p in bodies[1] for v in (p[0], p[1])]
+        FakeYOLO11.people = [FakeBox(0.4, [0] * 34), FakeBox(0.8, flat)]
+        r = clf.classify(object())
+        self.assertEqual(r['label'], 'wave', 'the higher-scoring person')
+        self.assertEqual(FakeYOLO11.calls[-1], {'conf_th': 0.5, 'iou_th': 0.45, 'keypoint_th': 0.5})
+        FakeYOLO11.people = []
+        self.assertEqual(clf.classify(object())['label'], 'None')
 
     def test_mud_models_keep_the_npu_path(self):
         clf = cr.Classifier('xyz', ['a', 'b'])

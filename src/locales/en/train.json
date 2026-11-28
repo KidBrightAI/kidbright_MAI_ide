@@ -21,18 +21,23 @@
     "pipelineCnn": "Whole image (CNN on Colab)",
     "pipelineLandmark": "Landmarks (in the browser)",
     "train": "Train in browser",
-    "loading": "Loading the hand landmark model (the first time takes a while)",
-    "extracting": "Finding hands {done}/{total}",
+    "loading": "Loading the landmark model (the first time takes a while)",
+    "extracting": "Finding {what} {done}/{total}",
     "training": "Training {classifier}",
-    "skipped": "No hand found in {count} images, so they were left out",
+    "skipped": "No {what} found in {count} images, so they were left out",
     "missingClass": "No usable images for: {labels}",
     "result": "Accuracy: training {train}, validation {validation} ({correct}/{total})",
     "perLabel": "{label}: {correct}/{total} correct",
     "noValidation": "Accuracy on the training images: {train} (no images kept for validation)",
     "saved": "Model ready: {kind} from {count} images",
     "noLabels": "Label some images first",
-    "noLandmarks": "No hand was found in any image",
+    "noLandmarks": "No {what} were found in any image",
     "failed": "Training failed: {error}",
-    "v831": "mAI (V831) has no hand landmark model, so this model works only in the simulator and is not sent to the board"
+    "v831": "mAI (V831) has no landmark models, so this model works only in the simulator and is not sent to the board",
+    "what": {
+      "hand": "hands",
+      "face": "faces",
+      "body": "people"
+    }
   }
 }

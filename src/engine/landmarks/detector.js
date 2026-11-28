@@ -4,41 +4,21 @@ import { computeFeatures } from './features.js'
 
 export const LANDMARK_WORKER_URL = '/src/static/ml/landmark-worker.js'
 
-export class LandmarkDetector {
-  constructor({ createWorker } = {}) {
-    this.createWorker = createWorker || (() => new Worker(LANDMARK_WORKER_URL, { type: 'module' }))
+// รับส่งข้อความแบบ request/response กับ worker ใช้ร่วมกันระหว่าง LandmarkDetector กับ PoseDetector
+export class WorkerClient {
+  constructor(createWorker) {
+    this.createWorker = createWorker
     this.worker = null
     this.requests = new Map()
     this.nextId = 0
-    this.task = null
     this.ready = null
-  }
-
-  // โหลด MediaPipe และโมเดลครั้งแรกใช้เวลาหลายวินาที เรียกซ้ำได้ไม่โหลดใหม่
-  init(task = 'hand') {
-    if (this.ready && this.task === task) return this.ready
-    this._ensureWorker()
-    this.task = task
-    this.ready = this._request({ type: 'init', task }).catch(e => {
-      this.ready = null
-      throw e
-    })
-
-    return this.ready
-  }
-
-  async detect(image) {
-    await this.init(this.task || 'hand')
-    const transfer = image && typeof image.close === 'function' ? [image] : []
-
-    return this._request({ type: 'detect', image }, transfer)
   }
 
   dispose() {
     if (this.worker) this.worker.terminate()
     this.worker = null
     this.ready = null
-    for (const { reject } of this.requests.values()) reject(new Error('landmark detector closed'))
+    for (const { reject } of this.requests.values()) reject(new Error('detector closed'))
     this.requests.clear()
   }
 
@@ -47,7 +27,7 @@ export class LandmarkDetector {
     this.worker = this.createWorker()
     this.worker.onmessage = ev => this._onMessage(ev.data)
     this.worker.onerror = ev => {
-      const err = new Error((ev && ev.message) || 'landmark worker error')
+      const err = new Error((ev && ev.message) || 'detector worker error')
       for (const { reject } of this.requests.values()) reject(err)
       this.requests.clear()
       this.ready = null
@@ -55,6 +35,7 @@ export class LandmarkDetector {
   }
 
   _request(msg, transfer = []) {
+    this._ensureWorker()
     const id = ++this.nextId
 
     return new Promise((resolve, reject) => {
@@ -72,11 +53,39 @@ export class LandmarkDetector {
   }
 }
 
-// มือที่คะแนนสูงสุด หรือ null ถ้าไม่เจอ บนบอร์ดก็ใช้มือที่คะแนนสูงสุดเช่นกัน
-export function bestHand(result) {
-  const hands = (result && result.hands) || []
+export const transferOf = image => (image && typeof image.close === 'function' ? [image] : [])
+
+// มือและหน้าด้วย MediaPipe (landmark-worker.js)
+export class LandmarkDetector extends WorkerClient {
+  constructor({ createWorker } = {}) {
+    super(createWorker || (() => new Worker(LANDMARK_WORKER_URL, { type: 'module' })))
+    this.task = null
+  }
+
+  // โหลด MediaPipe และโมเดลครั้งแรกใช้เวลาหลายวินาที เรียกซ้ำได้ไม่โหลดใหม่
+  init(task = 'hand') {
+    if (this.ready && this.task === task) return this.ready
+    this.task = task
+    this.ready = this._request({ type: 'init', task }).catch(e => {
+      this.ready = null
+      throw e
+    })
+
+    return this.ready
+  }
+
+  async detect(image) {
+    await this.init(this.task || 'hand')
+
+    return this._request({ type: 'detect', image }, transferOf(image))
+  }
+}
+
+// สิ่งที่เจอ (มือ หน้า หรือคน) ที่คะแนนสูงสุด หรือ null ถ้าไม่เจอ บนบอร์ดก็ใช้ตัวที่คะแนนสูงสุดเช่นกัน
+export function bestObject(result) {
+  const objects = (result && result.objects) || []
   let best = null
-  for (const hand of hands) if (!best || hand.score > best.score) best = hand
+  for (const obj of objects) if (!best || obj.score > best.score) best = obj
 
   return best
 }
@@ -84,8 +93,8 @@ export function bestHand(result) {
 async function featureOf(item, { detector, featureType, getImage, cache }) {
   const key = `${featureType}:${item.id}`
   if (cache && cache.has(key)) return cache.get(key)
-  const hand = bestHand(await detector.detect(await getImage(item)))
-  const feat = hand ? computeFeatures(featureType, hand.points) : null
+  const found = bestObject(await detector.detect(await getImage(item)))
+  const feat = found ? computeFeatures(featureType, found.points) : null
   if (cache) cache.set(key, feat)
 
   return feat
@@ -93,6 +102,7 @@ async function featureOf(item, { detector, featureType, getImage, cache }) {
 
 /**
  * feature ของภาพทั้งชุดสำหรับเทรน ภาพที่หาไม่เจอถูกข้ามและรายงานใน skipped
+ *   detector: LandmarkDetector (มือ หน้า) หรือ PoseDetector (ร่างกาย) ที่ init แล้ว
  *   items: รายการในชุดข้อมูล, getImage(item) → Blob, labelOf(item) → ชื่อ label
  *   cache: Map ไว้ใช้ซ้ำเมื่อเทรนใหม่ด้วยตัวจำแนกอื่น (key = ชนิด feature + id ของภาพ)
  */
