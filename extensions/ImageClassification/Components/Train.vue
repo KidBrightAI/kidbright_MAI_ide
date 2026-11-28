@@ -9,6 +9,11 @@
       <Pane>
         <TrainingToolbar 
           colab-url="https://colab.research.google.com/drive/1teuNY7eLTSY0BfpuzQyAgT3bn5KpZXn3"
+          pipelines
+          :pipeline="pipeline"
+          :browser-busy="browserBusy"
+          :browser-status="browserStatus"
+          @update:pipeline="setPipeline"
           @train="train"
           @test="test"
           @download="download"
@@ -20,6 +25,15 @@
         :size="30"
         :max-size="80"
       >          
+        <VAlert
+          v-if="pipeline === 'landmark' && isV831"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="ma-2"
+        >
+          {{ $t('train.browser.v831') }}
+        </VAlert>
         <VTabs v-model="tab">
           <VTab value="Message">
             {{ $t('train.shared.messageLog') }} {{ serverStore.epoch && serverStore.totalEpoch ? `(${serverStore.epoch}/${serverStore.totalEpoch})` : '' }}              
@@ -79,10 +93,25 @@ import MessageLog from "@/components/MessageLog.vue"
 import { Splitpanes, Pane } from 'splitpanes'
 import 'splitpanes/dist/splitpanes.css'
 import { onMounted } from 'vue'
+import { useDatasetStore } from '@/store/dataset'
+import { LandmarkDetector } from '@/engine/landmarks/detector'
+import { trainLandmarkModel } from '@/engine/landmarks/train-landmark'
+import { LandmarkJson } from '@/engine/model-formats'
 
 const workspaceStore = useWorkspaceStore()
 const serverStore = useServerStore()
+const datasetStore = useDatasetStore()
 const { t } = useI18n()
+
+// Landmarks + a classifier train in the browser; the CNN trains on Colab.
+// MediaPipe loads once per page, and features are cached per image so a
+// retrain with another classifier does not look for the hands again.
+let detector = null
+const featureCache = new Map()
+const browserBusy = ref(false)
+const browserStatus = ref('')
+const pipeline = computed(() => (workspaceStore.trainConfig?.pipeline === 'landmark' ? 'landmark' : 'cnn'))
+const isV831 = computed(() => workspaceStore.currentBoard?.id === 'kidbright-mai')
 
 const tab = ref(0)
 const selectedMenu = ref(0)
@@ -90,7 +119,95 @@ const modelDesigner = ref(null)
 const lossMatrix = ref(null)
 const accuracyMatrix = ref(null)
 
+const setPipeline = async kind => {
+  if (modelDesigner.value) await modelDesigner.value.usePipeline(kind)
+}
+
+const log = msg => serverStore.messagesLog.push(`[${new Date().toLocaleString()}]: ${msg}`)
+const percent = v => `${Math.round((v || 0) * 100)}%`
+
+const logReport = out => {
+  if (out.skipped.length) log(t('train.browser.skipped', { count: out.skipped.length }))
+  if (out.missing.length) log(t('train.browser.missingClass', { labels: out.missing.join(', ') }))
+  if (!out.report) return
+  const { train: tr, validation: va } = out.report
+  if (!va.total) {
+    log(t('train.browser.noValidation', { train: percent(tr.accuracy) }))
+
+    return
+  }
+  log(t('train.browser.result', { train: percent(tr.accuracy), validation: percent(va.accuracy), correct: va.correct, total: va.total }))
+  out.model.labels.forEach((label, i) => {
+    const total = va.confusion[i].reduce((a, b) => a + b, 0)
+    if (total) log(t('train.browser.perLabel', { label, correct: va.confusion[i][i], total }))
+  })
+  if (out.model.kind !== 'mlp') {
+    serverStore.matric = [{ epoch: 1, max_epoch: 1, label: '', matric: { val_acc: va.accuracy, train_loss: null }, prefix: 'train_' }]
+  }
+}
+
+const saveBrowserModel = async out => {
+  const blob = new Blob([JSON.stringify(out.model)], { type: 'application/json' })
+  if (await workspaceStore.importModelFromBlob(LandmarkJson, { primary: blob })) {
+    const msg = t('train.browser.saved', { kind: out.model.kind.toUpperCase(), count: out.used })
+    log(msg)
+    toast.success(msg)
+  }
+}
+
+const trainInBrowser = async () => {
+  if (browserBusy.value) return
+  if (modelDesigner.value) await modelDesigner.value.saveGraph()
+  const config = workspaceStore.trainConfig
+  const labels = workspaceStore.labels.map(l => String(l.label)).sort()
+  const items = datasetStore.data.filter(d => d.class && labels.includes(d.class))
+  if (!items.length) {
+    toast.error(t('train.browser.noLabels'))
+
+    return
+  }
+  browserBusy.value = true
+  serverStore.messagesLog = []
+  serverStore.matric = []
+  tab.value = 'Message'
+  try {
+    detector = detector || new LandmarkDetector()
+    const out = await trainLandmarkModel({
+      config,
+      items,
+      labels,
+      detector,
+      cache: featureCache,
+      getImage: item => datasetStore.getDataAsFile(`${item.id}.${item.ext}`),
+      labelOf: item => item.class,
+      onStage: stage => {
+        browserStatus.value = t(`train.browser.${stage}`, { classifier: String(config.classifier).toUpperCase(), done: 0, total: items.length })
+        log(browserStatus.value)
+      },
+      onProgress: ({ done, total }) => {
+        browserStatus.value = t('train.browser.extracting', { done, total })
+      },
+      onEpoch: e => {
+        serverStore.epoch = e.epoch
+        serverStore.totalEpoch = e.epochs
+        serverStore.matric = [...serverStore.matric, { epoch: e.epoch, max_epoch: e.epochs, label: '', matric: { val_acc: e.valAcc ?? e.acc, train_loss: e.loss }, prefix: 'train_' }]
+      },
+    })
+    logReport(out)
+    if (out.model) await saveBrowserModel(out)
+    else toast.error(t('train.browser.noLandmarks'))
+  } catch (e) {
+    console.error('[train] browser training failed', e)
+    log(t('train.browser.failed', { error: e.message }))
+    toast.error(t('train.browser.failed', { error: e.message }))
+  } finally {
+    browserBusy.value = false
+    browserStatus.value = ''
+  }
+}
+
 const train = async () => {
+  if (pipeline.value === 'landmark') return trainInBrowser()
   if (serverStore.isColabConnected) {
     if(modelDesigner.value){
       await modelDesigner.value.saveGraph()
