@@ -31,7 +31,9 @@ python.pythonGenerator.forBlock['maix3_nn_classify_classify'] = function (block,
 
 python.pythonGenerator.forBlock['maix3_nn_classify_get_result'] = function (block, generator) {
   const data = block.getFieldValue('data')
-  const key = (data === 'class_id') ? 'class_id'
+
+  // the voice dropdown value is "class id" with a space (blocks_ai.js); accept both so saved projects keep working
+  const key = (data === 'class_id' || data === 'class id') ? 'class_id'
     : (data === 'probability') ? 'probability'
     : 'label'
   block.setOutput(true, key === 'label' ? 'String' : 'Number')
@@ -74,7 +76,9 @@ python.pythonGenerator.forBlock['maix3_nn_voice_classify'] = function (block, ge
 
 python.pythonGenerator.forBlock['maix3_nn_voice_get_result'] = function (block, generator) {
   const data = block.getFieldValue('data')
-  const key = (data === 'class_id') ? 'class_id'
+
+  // the voice dropdown value is "class id" with a space (blocks_ai.js); accept both so saved projects keep working
+  const key = (data === 'class_id' || data === 'class id') ? 'class_id'
     : (data === 'probability') ? 'probability'
     : 'label'
   block.setOutput(true, key === 'label' ? 'String' : 'Number')
