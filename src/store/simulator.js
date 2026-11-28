@@ -8,6 +8,7 @@ import { buzzerSynth } from '@/engine/kmv/buzzer'
 import { installHal, kmvHal } from '@/engine/kmv/hal'
 import aiSource from '@/engine/kmv/py/kmv_ai.py?raw'
 import halSource from '@/engine/kmv/py/kmv_hal.py?raw'
+import simSource from '@/engine/kmv/py/kmv_sim.py?raw'
 
 let currentHighlightCallback = null
 let stepResolver = null
@@ -84,12 +85,13 @@ export async function ensurePyodide() {
   return pyodidePromise
 }
 
-// เขียน kmv_hal.py และ kmv_ai.py ลง FS ของ Pyodide แล้วติดตั้ง mock ครั้งเดียว
+// เขียน kmv_hal.py, kmv_ai.py และ kmv_sim.py ลง FS ของ Pyodide แล้วติดตั้ง mock ครั้งเดียว
 async function ensureHal(pyodide) {
   if (!halPromise) {
     halPromise = (async () => {
       pyodide.FS.writeFile('/home/pyodide/kmv_hal.py', halSource)
       pyodide.FS.writeFile('/home/pyodide/kmv_ai.py', aiSource)
+      pyodide.FS.writeFile('/home/pyodide/kmv_sim.py', simSource)
       pyodide.runPython([
         'import sys, importlib',
         'if "/home/pyodide" not in sys.path:',
@@ -295,64 +297,15 @@ export function _kmv_step_hook(blockId) {
   return Promise.resolve()
 }
 
-// 3. แปลงโค้ด Python ก่อนรันใน Simulator
-// แปลงโค้ดอย่างเดียว ไม่ส่งคำสั่งไป KMV ระหว่างแปลง (ของเดิมสแกนหาบล็อกจอและกล้องแล้วส่งล่วงหน้า)
-// และไม่ตัด (1 - (...)) ของบล็อกอ่านขา V831 แล้ว เพราะ HAL คืนระดับไฟจริงที่ขา
+// 3. โค้ดที่ Pyodide รัน: ส่งโค้ดผู้ใช้ให้ kmv_sim.run ซึ่งแปลง AST แล้วรันใน namespace นี้
+// kmv_sim ทำให้ฟังก์ชันที่มี sleep หรือลูปเป็น async def, ใส่จุดตรวจปุ่มหยุดที่ต้นรอบลูป และคงเลขบรรทัดเดิม
+// (ของเดิมแทนข้อความด้วย regex จึงใส่ await ใน def ธรรมดาและเป็น SyntaxError)
+// ไม่ส่งคำสั่งไป KMV ระหว่างแปลง และไม่ตัด (1 - (...)) ของบล็อกอ่านขา V831 เพราะ HAL คืนระดับไฟจริงที่ขา
 export function CodeToSim(code) {
   if (!code) return ""
 
-  // 3.1 แปลง sleep() และ time.sleep() ให้เป็น await _kmv_sleep() เพื่อหยุดได้ทันทีเมื่อกดยกเลิก
-  let asyncCode = code
-    .replace(/\bfrom\s+time\s+import\s+sleep\b/g, "# from time import sleep")
-    .replace(/\btime\.sleep\s*\(/g, "await _kmv_sleep(")
-    .replace(/(^|[^\w.])sleep\s*\(/g, "$1await _kmv_sleep(")
-
-  // 3.2 ป้องกันลูป while ค้าง และรองรับการสั่งหยุดผ่าน window._kmv_sim_running พร้อม yield ให้เบราว์เซอร์
-  asyncCode = asyncCode.replace(
-    /(^[ \t]*)while\s+([^:\n]+)\s*:/gm,
-    (match, indent, cond) => {
-      const trimmed = cond.trim()
-      let condCode = `getattr(sys.modules.get('js', None), '_kmv_sim_running', True)`
-      if (trimmed !== 'True' && trimmed !== '1' && !trimmed.includes('_kmv_sim_running')) {
-        condCode += ` and (${trimmed})`
-      }
-
-      return `${indent}while ${condCode}:\n${indent}  await asyncio.sleep(0.005)`
-    },
-  )
-
-  // 3.3 ป้องกันลูป for ค้าง และรองรับการสั่งหยุดผ่าน window._kmv_sim_running พร้อม yield ให้เบราว์เซอร์
-  asyncCode = asyncCode.replace(
-    /(^[ \t]*)for\s+([^:\n]+)\s*:/gm,
-    (match, indent, loopExpr) => {
-      return `${indent}for ${loopExpr}:\n${indent}  if not getattr(sys.modules.get('js', None), '_kmv_sim_running', True): break\n${indent}  await asyncio.sleep(0.005)`
-    },
-  )
-
-  // 3.4 แทรก asyncio.sleep ให้กับบล็อกว่าง (pass) เพื่อป้องกันลูปว่างดูด CPU
-  asyncCode = asyncCode.replace(/(\n[ \t]*)pass([ \t]*(?:\n|$))/g, '$1await asyncio.sleep(0.01)\n$1pass$2')
-
-  // ย่อหน้าโค้ดผู้ใช้ให้อยู่ใต้ try ระดับบนสุด ตัวแปรจึงเป็น global จริง และ global ในฟังก์ชันของ Blockly ใช้ได้
-  // Pyodide รัน await ระดับบนสุดได้ (runPythonAsync)
-  const indentedUserCode = asyncCode
-    .split('\n')
-    .map(line => line.trim().length > 0 ? '    ' + line : '')
-    .join('\n')
-
-  const userBody = indentedUserCode.trim().length > 0 ? indentedUserCode : '    pass'
-
-  return `import sys
-import asyncio
-from kmv_hal import _kmv_sleep, _kmv_step
-from machine import Pin
-
-try:
-${userBody}
-    # สำหรับโปรแกรมที่ไม่มีลูป ให้หน่วงเวลาแสดงผลบน Simulator สักครู่ก่อนสิ้นสุด
-    await asyncio.sleep(0.5)
-except KeyboardInterrupt:
-    pass
-`
+  // JSON string เป็น string literal ของ Python ที่ถูกต้องเสมอ
+  return `import kmv_sim\nawait kmv_sim.run(${JSON.stringify(code)}, globals())\n`
 }
 
 // 4. ทางเข้าเดิมสำหรับโค้ดที่ยังเรียก writePinToKMV (useProjectActions.js, SelectBoardDialog.vue, generator)

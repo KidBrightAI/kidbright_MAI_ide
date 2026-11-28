@@ -9,7 +9,7 @@
         "lint": "eslint . -c .eslintrc.js --fix --ext .ts,.js,.vue,.tsx,.jsx",
         "build:icons": "node src/@iconify/build-icons.js",
         "i18n:check": "node scripts/i18n-check.mjs",
-        "test:kmv": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/kmv/__tests__/*.test.mjs && python3 src/engine/kmv/__tests__/test_kmv_hal.py"
+        "test:kmv": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/kmv/__tests__/*.test.mjs && python3 -B src/engine/kmv/__tests__/test_kmv_hal.py && python3 -B src/engine/kmv/__tests__/test_kmv_sim.py"
     },
     "dependencies": {
         "@casl/ability": "^6.2.0",

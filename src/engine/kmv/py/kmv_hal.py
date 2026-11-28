@@ -797,3 +797,25 @@ def _kmv_step(block_id):
             pass
     if not _running():
         raise KeyboardInterrupt('SIM_STOPPED')
+
+
+async def _kmv_tick():
+    """ต้นรอบลูป: หยุดเมื่อผู้ใช้กดหยุด และคืนเวลาให้เบราว์เซอร์วาด Unity กับรับปุ่ม 5 ms ต่อรอบเท่าซิมเดิม"""
+    if not _running():
+        raise KeyboardInterrupt('SIM_STOPPED')
+    await asyncio.sleep(0.005)
+
+
+def _kmv_check():
+    """ลูปในฟังก์ชันที่เป็น async ไม่ได้ (generator, callback) ตรวจปุ่มหยุดได้อย่างเดียว"""
+    if not _running():
+        raise KeyboardInterrupt('SIM_STOPPED')
+
+
+def _kmv_sleep_sync(secs):
+    """sleep ในฟังก์ชันที่เป็น async ไม่ได้ ซิมรอจริงไม่ได้เพราะหน้าเว็บจะค้าง จึงข้ามไปและเตือนครั้งเดียว"""
+    if not _running():
+        raise KeyboardInterrupt('SIM_STOPPED')
+    if not _state.get('warned_sync_sleep'):
+        _state['warned_sync_sleep'] = True
+        print('[KMV] sleep() inside a callback, lambda or generator does not wait in the simulator')
