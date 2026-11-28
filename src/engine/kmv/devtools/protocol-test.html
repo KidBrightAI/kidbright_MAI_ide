@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KMV protocol v1 test</title>
+<!--
+  Dev tool for the KMV <-> IDE protocol v1 (spec: https://claude.ai/artifact/6ZrNgoKawLeRVJXsWSUvsx).
+  Plays the IDE side with the real KmvBridge against the KMV build in src/static/KMV, without opening a project.
+  Open with `npm run dev`, then http://localhost:<port>/src/engine/kmv/devtools/protocol-test.html
+  It is not copied into dist: the module imports below only resolve under the Vite dev server.
+-->
+<style>
+  :root { color-scheme: light dark; font: 13px/1.4 system-ui, sans-serif; }
+  body { margin: 0; display: grid; grid-template-columns: minmax(360px, 1fr) 360px minmax(320px, 1fr); height: 100vh; }
+  header { grid-column: 1 / -1; padding: 6px 10px; border-bottom: 1px solid #8884; display: flex; gap: 16px; align-items: center; }
+  header b { font-family: ui-monospace, monospace; }
+  #sim { display: flex; flex-direction: column; min-height: 0; }
+  #sim iframe { flex: 1; border: 0; width: 100%; min-height: 360px; }
+  #controls { overflow: auto; padding: 8px; border-inline: 1px solid #8884; }
+  fieldset { margin: 0 0 8px; border: 1px solid #8886; }
+  legend { font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+  button, select, input { font: inherit; }
+  #inputs { font-family: ui-monospace, monospace; white-space: pre-wrap; font-size: 12px; }
+  #camimg { max-width: 160px; image-rendering: pixelated; border: 1px solid #8886; }
+  #logpane { display: flex; flex-direction: column; min-height: 0; }
+  #log { flex: 1; overflow: auto; margin: 0; padding: 0 8px; font-family: ui-monospace, monospace; font-size: 12px; list-style: none; }
+  #log li { border-bottom: 1px solid #8882; padding: 2px 0; word-break: break-all; }
+  #log .out { color: #2a7; } #log .in { color: #37c; } #log .bad { color: #d33; font-weight: 600; } #log .note { color: #888; }
+</style>
+</head>
+<body>
+<header>
+  <span>KMV protocol v1 test</span>
+  <span>mode <b id="mode">detached</b></span>
+  <span id="ready"></span>
+  <span>sent to page <b id="sent">0</b></span>
+</header>
+
+<section id="sim"><iframe id="kmv" src="/src/static/KMV/index.html" allow="camera"></iframe></section>
+
+<section id="controls">
+  <fieldset><legend>Session</legend>
+    <div class="row">board
+      <select id="board"><option value="1">1 · kidbright-mai (V831)</option><option value="2" selected>2 · kidbright-mai-plus (MaixCAM)</option></select>
+      lang <select id="lang"><option>th</option><option>en</option></select>
+    </div>
+    <div class="row">
+      <button id="run">run</button>
+      <button data-stop="user">stop (user)</button>
+      <button data-stop="end">stop (end)</button>
+      <button data-stop="error">stop (error)</button>
+      <button id="stateget">state.get</button>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Pins</legend>
+    <div class="row">pin <select id="pin"></select>
+      <button data-write="1">write 1</button><button data-write="0">write 0</button>
+      <select id="pinmode"><option>out</option><option>in</option><option>servo</option></select><button id="mode-btn">pin.mode</button>
+    </div>
+    <div class="row">servo <select id="servopin"></select> <input id="angle" type="range" min="0" max="180" value="90"> <span id="anglev">90</span></div>
+    <div class="row">led <button data-led="1">on</button><button data-led="0">off</button>
+      buzzer <input id="freq" type="number" value="1000" style="width:70px"> Hz <input id="ms" type="number" value="300" style="width:60px"> ms <button id="beep">buzzer</button>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Display</legend>
+    <div class="row">
+      <button data-frame="red">red</button><button data-frame="black">black</button>
+      <button data-frame="text">text</button><button data-frame="shapes">all ops</button>
+      <button data-frame="camera">camera + box</button><button data-frame="many">256 ops</button>
+    </div>
+    <div class="row">size <input id="dw" type="number" value="240" style="width:60px"> × <input id="dh" type="number" value="240" style="width:60px"></div>
+  </fieldset>
+
+  <fieldset><legend>Camera</legend>
+    <div class="row">source <select id="camsrc"><option>webcam</option><option>scene</option></select>
+      <input id="cw" type="number" value="240" style="width:60px"> × <input id="ch" type="number" value="240" style="width:60px">
+      fps <input id="cfps" type="number" value="15" style="width:50px">
+    </div>
+    <div class="row"><button id="camon">camera.stream</button><button id="camoff">fps 0</button> frames <b id="frames">0</b></div>
+    <img id="camimg" alt="">
+  </fieldset>
+
+  <fieldset><legend>Inputs from Unity (bridge cache)</legend>
+    <div id="inputs"></div>
+  </fieldset>
+</section>
+
+<section id="logpane">
+  <div class="row" style="padding:6px 8px">
+    <label><input id="showframes" type="checkbox"> show camera.frame</label>
+    <button id="clear">clear log</button>
+  </div>
+  <ol id="log"></ol>
+</section>
+
+<script type="module">
+import { KmvBridge } from '/src/engine/kmv/bridge.js'
+import { boardPins, pinCaps, servoPin } from '/src/engine/kmv/pins.js'
+import { validateMessage } from '/src/engine/kmv/protocol.js'
+
+const $ = id => document.getElementById(id)
+const bridge = new KmvBridge()
+let frames = 0
+
+function log(kind, text) {
+  const li = document.createElement('li')
+  li.className = kind
+  li.textContent = `${new Date().toISOString().slice(11, 23)} ${text}`
+  $('log').prepend(li)
+  while ($('log').children.length > 400) $('log').lastChild.remove()
+}
+
+const brief = m => JSON.stringify(m, (k, v) => (k === 'data' && typeof v === 'string' && v.length > 60 ? `<${v.length} chars>` : v))
+
+// outgoing: what actually leaves the bridge after coalescing
+const post = bridge._post.bind(bridge)
+bridge._post = m => {
+  if (!m.t.startsWith('page.')) {
+    const err = validateMessage(m, 'ide')
+    if (err) log('bad', `OUT invalid (${err}) ${brief(m)}`)
+  }
+  log('out', `-> ${brief(m)}`)
+  post(m)
+  $('sent').textContent = String(Number($('sent').textContent) + 1)
+}
+
+bridge.on('*', m => {
+  if (m.t === 'camera.frame') {
+    frames += 1
+    $('frames').textContent = String(frames)
+    $('camimg').src = m.data.startsWith('data:') ? m.data : `data:image/jpeg;base64,${m.data}`
+    if (!$('showframes').checked) return
+  }
+  const err = m.t.startsWith('page.') ? null : validateMessage(m, 'unity')
+  log(err ? 'bad' : 'in', `<- ${err ? `invalid (${err}) ` : ''}${brief(m)}`)
+  showInputs()
+})
+bridge.on('connected', info => {
+  $('ready').textContent = `ready proto ${info.proto} · ${info.app} ${info.ver || ''} · caps ${(info.caps || []).join(', ')}`
+  log('note', `connected as ${bridge.mode}`)
+})
+setInterval(() => {
+  $('mode').textContent = bridge.mode
+}, 250)
+
+function showInputs() {
+  const i = bridge.inputs
+  $('inputs').textContent = JSON.stringify({ switches: i.switches, pins: i.pins, imu: i.imu, modules: i.modules }, null, 1)
+}
+
+function fillPins() {
+  const board = Number($('board').value)
+  const pins = boardPins(board)
+  $('pin').innerHTML = pins.filter(p => pinCaps(board, p).includes('write')).map(p => `<option>${p}</option>`).join('')
+  const servos = board === 1 ? ['6', '7', '8'] : ['2', '7', '6']
+  $('servopin').innerHTML = servos.map(v => `<option value="${servoPin(board, v)}">${servoPin(board, v)}</option>`).join('')
+}
+
+function config() {
+  bridge.configure({ board: Number($('board').value), lang: $('lang').value, disp_w: 240, disp_h: 240 })
+  fillPins()
+}
+
+const W = () => Number($('dw').value) || 240
+const H = () => Number($('dh').value) || 240
+const FRAMES = {
+  red: () => ({ bg: '#ff0000', ops: [] }),
+  black: () => ({ bg: '#000000', ops: [] }),
+  text: () => ({ bg: '#000000', ops: [{ op: 'text', x: 20, y: 100, text: 'Hello KMV', color: '#ffff00', scale: 2 }] }),
+  shapes: () => ({
+    bg: '#202020',
+    ops: [
+      { op: 'rect', x: 10, y: 10, w: 80, h: 50, color: '#00ff00', thickness: 2 },
+      { op: 'rect', x: 100, y: 10, w: 40, h: 40, color: '#ff00ff', thickness: -1 },
+      { op: 'line', x: 10, y: 80, x2: 230, y2: 120, color: '#ffffff', thickness: 1 },
+      { op: 'circle', x: 60, y: 160, r: 30, color: '#00ffff', thickness: 2 },
+      { op: 'ellipse', x: 150, y: 160, rx: 40, ry: 20, color: '#ff8800', thickness: 2 },
+      { op: 'cross', x: 200, y: 40, color: '#ff0000', size: 10, thickness: 2 },
+      { op: 'arrow', x: 120, y: 220, x2: 220, y2: 200, color: '#ffff00', thickness: 2 },
+      { op: 'text', x: 10, y: 225, text: 'ops: rect line circle ellipse cross arrow', color: '#ffffff', scale: 1 },
+    ],
+  }),
+  camera: () => ({
+    bg: 'camera',
+    frame: frames,
+    ops: [
+      { op: 'rect', x: W() / 4, y: H() / 4, w: W() / 2, h: H() / 2, color: '#00ff00', thickness: 2 },
+      { op: 'text', x: W() / 4, y: H() / 4 - 14, text: 'cat 0.91', color: '#00ff00', scale: 1 },
+    ],
+  }),
+  many: () => ({
+    bg: '#000000',
+    ops: Array.from({ length: 256 }, (_, k) => ({ op: 'circle', x: (k % 16) * 15 + 7, y: Math.floor(k / 16) * 15 + 7, r: 5, color: k % 2 ? '#ff0000' : '#0000ff', thickness: -1 })),
+  }),
+}
+
+$('kmv').addEventListener('load', () => {
+  bridge.attach($('kmv'))
+  config()
+  log('note', 'iframe loaded, waiting for ready (v1) or the 5 s fallback to v0')
+})
+$('board').onchange = config
+$('lang').onchange = config
+$('run').onclick = () => bridge.run()
+document.querySelectorAll('[data-stop]').forEach(b => {
+  b.onclick = () => bridge.stop(b.dataset.stop)
+})
+$('stateget').onclick = async () => {
+  try {
+    log('note', `state: ${brief(await bridge.request('state.get'))}`)
+  } catch (e) {
+    log('bad', `state.get: ${e.message}`)
+  }
+}
+document.querySelectorAll('[data-write]').forEach(b => {
+  b.onclick = () => bridge.send({ t: 'pin.write', pin: $('pin').value, value: Number(b.dataset.write) })
+})
+$('mode-btn').onclick = () => bridge.send({ t: 'pin.mode', pin: $('pin').value, mode: $('pinmode').value })
+$('angle').oninput = () => {
+  $('anglev').textContent = $('angle').value
+  bridge.send({ t: 'servo', pin: $('servopin').value, angle: Number($('angle').value) })
+}
+document.querySelectorAll('[data-led]').forEach(b => {
+  b.onclick = () => bridge.send({ t: 'led', id: 'user', on: b.dataset.led === '1' })
+})
+$('beep').onclick = () => bridge.send({ t: 'buzzer', freq: Number($('freq').value), ms: Number($('ms').value) })
+document.querySelectorAll('[data-frame]').forEach(b => {
+  b.onclick = () => bridge.send({ t: 'display.frame', w: W(), h: H(), ...FRAMES[b.dataset.frame]() })
+})
+$('camon').onclick = () => bridge.send({ t: 'camera.stream', source: $('camsrc').value, fps: Number($('cfps').value), w: Number($('cw').value), h: Number($('ch').value), quality: 70 })
+$('camoff').onclick = () => bridge.send({ t: 'camera.stream', source: $('camsrc').value, fps: 0 })
+$('clear').onclick = () => {
+  $('log').innerHTML = ''
+}
+fillPins()
+showInputs()
+</script>
+</body>
+</html>
