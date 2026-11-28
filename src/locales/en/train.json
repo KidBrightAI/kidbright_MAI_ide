@@ -33,6 +33,6 @@
     "noLabels": "Label some images first",
     "noLandmarks": "No hand was found in any image",
     "failed": "Training failed: {error}",
-    "v831": "mAI (V831) has no hand landmark model, so this model works in the simulator but cannot run on the board"
+    "v831": "mAI (V831) has no hand landmark model, so this model works only in the simulator and is not sent to the board"
   }
 }
