@@ -6,6 +6,7 @@ import { kmvBridge } from './bridge.js'
 import { buzzerSynth } from './buzzer.js'
 import { cameraSource } from './camera.js'
 import { buildDisplayFrame } from './display.js'
+import { kmvVision } from './ai/vision.js'
 import { canonicalPin, idleLevel, pinCaps, servoPin } from './pins.js'
 
 // ค่าเหล่านี้ generator ฝังไว้ด้วย js.writePinToKMV แต่ display.frame และ camera.stream ส่งแทนแล้ว
@@ -33,7 +34,7 @@ function toLevel(value) {
   return isTrue(value) ? 1 : 0
 }
 
-export function createHal({ bridge = kmvBridge, buzzer = buzzerSynth, camera = cameraSource, log = console } = {}) {
+export function createHal({ bridge = kmvBridge, buzzer = buzzerSynth, camera = cameraSource, vision = kmvVision, log = console } = {}) {
   const outputs = new Map()
   const warned = new Set()
 
@@ -53,6 +54,7 @@ export function createHal({ bridge = kmvBridge, buzzer = buzzerSynth, camera = c
       warned.clear()
       buzzer.stopTone()
       camera.reset()
+      if (vision) vision.reset()
     },
 
     pin_mode(pin, mode) {
@@ -166,6 +168,36 @@ export function createHal({ bridge = kmvBridge, buzzer = buzzerSynth, camera = c
 
     display_size() {
       return JSON.stringify([bridge.config.disp_w, bridge.config.disp_h])
+    },
+
+    // AI ภาพ (src/engine/kmv/ai/vision.js): Classifier() และ Detector() ใน Python เรียก ai_load แล้วถามผลล่าสุด
+    // สถานะ: none, loading, ready, missing (โปรเจคไม่มี model.onnx) หรือ error
+    ai_load(labelsJson) {
+      let labels = []
+      try {
+        labels = JSON.parse(labelsJson || '[]')
+      } catch (e) {
+        labels = []
+      }
+
+      return vision ? vision.load(labels) : 'missing'
+    },
+
+    ai_status() {
+      return vision ? vision.status : 'missing'
+    },
+
+    ai_classify() {
+      const result = vision ? vision.classify() : null
+
+      return result ? JSON.stringify(result) : ''
+    },
+
+    // กรอบในพิกัดของภาพ w × h ที่ Python ใช้
+    ai_detect(conf, iou, w, h) {
+      if (!vision) return '[]'
+
+      return JSON.stringify(vision.detect(Number(conf), Number(iou), Number(w) || 0, Number(h) || 0))
     },
 
     // js.writePinToKMV(pin, value) ที่ generator และโค้ดเดิมเรียก

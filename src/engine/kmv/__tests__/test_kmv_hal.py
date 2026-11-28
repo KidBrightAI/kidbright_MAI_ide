@@ -345,6 +345,54 @@ class AiTest(unittest.TestCase):
         self.assertEqual(scope['plus'], ('Sound_1', 0, 0.96, 512))
 
 
+class LiveModelTest(unittest.TestCase):
+    """With a model.onnx in the project, results come from js.kmv.ai_* in the shape of each board's runtime."""
+
+    def setUp(self):
+        self.answers = {'status': 'ready', 'classify': '', 'detect': '[]'}
+        self.asked = []
+        fake.ai_status = lambda: self.answers['status']
+        fake.ai_load = lambda labels: self.asked.append(('load', json.loads(labels))) or self.answers['status']
+        fake.ai_classify = lambda: self.answers['classify']
+        fake.ai_detect = lambda conf, iou, w, h: self.asked.append(('detect', conf, iou, w, h)) or self.answers['detect']
+
+    def tearDown(self):
+        for name in ('ai_status', 'ai_load', 'ai_classify', 'ai_detect'):
+            delattr(fake, name)
+
+    def test_classify_result_and_the_empty_answer_of_each_board(self):
+        code = (
+            'from classifier_runtime import Classifier\n'
+            '_model = Classifier("hash", ["cat", "dog"])\n'
+            '_result = _model.classify(None)\n'
+        )
+        self.assertIsNone(run(code, board=1)['_result'], 'V831 before the first result')
+        self.assertEqual(run(code, board=2)['_result'], {'label': 'None', 'class_id': -1, 'probability': 0.0})
+        self.assertIn(('load', ['cat', 'dog']), self.asked)
+        self.answers['classify'] = json.dumps({'label': 'dog', 'class_id': 1, 'probability': 0.87})
+        self.assertEqual(run(code, board=2)['_result'], {'label': 'dog', 'class_id': 1, 'probability': 0.87})
+
+    def test_detect_passes_thresholds_and_image_size(self):
+        self.answers['detect'] = json.dumps([{'x': 10, 'y': 20, 'w': 30, 'h': 40, 'class_id': 0, 'score': 0.9, 'label': 'bird'}])
+        scope = run(
+            'from maix import camera\nfrom detector_runtime import Detector\n'
+            'img = camera.capture()\n'
+            '_yolo = Detector("hash", ["bird"])\n'
+            '_boxes = _yolo.detect(img, conf=0.4, iou=0.3)\n'
+            'b = _boxes[0]\nbox = (b.x, b.y, b.w, b.h, b.class_id, b.score, b.label)\n',
+            board=1,
+        )
+        self.assertEqual(scope['box'], (10.0, 20.0, 30.0, 40.0, 0, 0.9, 'bird'))
+        self.assertEqual([a for a in self.asked if a[0] == 'detect'], [('detect', 0.4, 0.3, 240, 240)])
+
+    def test_loading_gives_no_boxes_and_missing_model_falls_back(self):
+        code = 'from detector_runtime import Detector\n_boxes = Detector("h", ["bird"]).detect(None)\nn = len(_boxes)\n'
+        self.answers['status'] = 'loading'
+        self.assertEqual(run(code)['n'], 0)
+        self.answers['status'] = 'missing'
+        self.assertEqual(run(code)['n'], 1, 'no model.onnx: the fixed box of the old simulator')
+
+
 class RunControlTest(unittest.TestCase):
     def test_sleep_stops_when_the_simulator_stops(self):
         js._kmv_sim_running = True

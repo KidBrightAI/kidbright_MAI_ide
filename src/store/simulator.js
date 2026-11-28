@@ -3,12 +3,17 @@
 // mock ของบอร์ดอยู่ใน src/engine/kmv/py/*.py และเรียก js.kmv.* (src/engine/kmv/hal.js)
 // การส่งและรับข้อมูลกับ Unity อยู่ใน src/engine/kmv/bridge.js ที่เดียว
 import { ref } from 'vue'
+import { toast } from 'vue3-toastify'
+import { kmvVision } from '@/engine/kmv/ai/vision'
 import { kmvBridge } from '@/engine/kmv/bridge'
 import { buzzerSynth } from '@/engine/kmv/buzzer'
 import { installHal, kmvHal } from '@/engine/kmv/hal'
 import aiSource from '@/engine/kmv/py/kmv_ai.py?raw'
 import halSource from '@/engine/kmv/py/kmv_hal.py?raw'
 import simSource from '@/engine/kmv/py/kmv_sim.py?raw'
+import { readSimModel } from '@/engine/model-formats'
+import { t } from '@/plugins/i18n'
+import { useWorkspaceStore } from '@/store/workspace'
 
 let currentHighlightCallback = null
 let stepResolver = null
@@ -190,6 +195,21 @@ export function onSimulatorFinish(run = activeRun, reason = 'end') {
   releaseStep()
 }
 
+// Pyodide พร้อม mock ของบอร์ดที่ล้างค่าของรอบก่อนแล้ว
+async function preparePython(rawCode) {
+  const pyodide = await ensurePyodide()
+  if (!pyodide) {
+    throw new Error("Pyodide engine could not be initialized.")
+  }
+  await ensureHal(pyodide)
+  pyodide.runPython('import kmv_hal\nkmv_hal.reset()')
+
+  // บล็อก AI: รู้ก่อนเริ่มว่าโปรเจคมี model.onnx ไหม ผลครั้งแรกจึงตรงกับรอบที่เหลือ
+  if (/\b(classifier_runtime|detector_runtime)\b/.test(rawCode)) await kmvVision.prepare()
+
+  return pyodide
+}
+
 // ฟังก์ชันหลักในการรันโค้ด Python ผ่าน Pyodide
 export async function runSimulatorPython(rawCode) {
   if (!rawCode || typeof rawCode !== 'string' || rawCode.trim().length === 0) {
@@ -213,12 +233,7 @@ export async function runSimulatorPython(rawCode) {
   let reason = 'end'
   let scope = null
   try {
-    const pyodide = await ensurePyodide()
-    if (!pyodide) {
-      throw new Error("Pyodide engine could not be initialized.")
-    }
-    await ensureHal(pyodide)
-    pyodide.runPython('import kmv_hal\nkmv_hal.reset()')
+    const pyodide = await preparePython(rawCode)
 
     const simCode = CodeToSim(rawCode)
     console.log("[Simulator] Running Python simulation in Pyodide...")
@@ -306,6 +321,39 @@ export function CodeToSim(code) {
 
   // JSON string เป็น string literal ของ Python ที่ถูกต้องเสมอ
   return `import kmv_sim\nawait kmv_sim.run(${JSON.stringify(code)}, globals())\n`
+}
+
+// 3.1 AI ในซิมใช้ model.onnx ของโปรเจคที่เปิดอยู่ (ดาวน์โหลดมาพร้อมโมเดลของบอร์ด ดู src/engine/model-formats/sim-onnx.js)
+function labelNames(labels) {
+  return (labels || []).map(l => (l && typeof l === 'object' ? l.label : l)).filter(l => l !== undefined && l !== null).map(String).sort()
+}
+
+export async function simModelSource() {
+  const ws = useWorkspaceStore()
+  if (!ws.id || !ws.model || !ws.model.hash) return null
+
+  return {
+    key: `${ws.id}:${ws.model.hash}`,
+    info: { projectType: ws.projectType, modelType: ws.trainConfig?.modelType, boardId: ws.currentBoard?.id },
+
+    // เซิร์ฟเวอร์เรียง label ตามตัวอักษรก่อนเทรน ลำดับนี้จึงตรงกับเลข class
+    labels: labelNames(ws.labels),
+    read: async () => {
+      const file = await readSimModel(ws.$fs, ws.id)
+
+      return file ? file.arrayBuffer() : null
+    },
+  }
+}
+
+let missingWarnedFor = null
+kmvVision.modelSource = simModelSource
+kmvVision.onMissing = () => {
+  const ws = useWorkspaceStore()
+  const key = `${ws.id}:${ws.model?.hash}`
+  if (missingWarnedFor === key) return
+  missingWarnedFor = key
+  toast.info(t('simulator.noSimModel'))
 }
 
 // 4. ทางเข้าเดิมสำหรับโค้ดที่ยังเรียก writePinToKMV (useProjectActions.js, SelectBoardDialog.vue, generator)

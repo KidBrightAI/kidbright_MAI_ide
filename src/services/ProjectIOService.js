@@ -2,7 +2,7 @@ import JSZip from "jszip"
 import ObjectDetectionStrategy from "@/engine/project-strategies/ObjectDetectionStrategy"
 import ImageClassificationStrategy from "@/engine/project-strategies/ImageClassificationStrategy"
 import VoiceClassificationStrategy from "@/engine/project-strategies/VoiceClassificationStrategy"
-import { pickByType } from "@/engine/model-formats"
+import { loadSimModel, packSimModel, pickByType } from "@/engine/model-formats"
 
 export default class ProjectIOService {
   constructor(fs) {
@@ -68,6 +68,9 @@ export default class ProjectIOService {
       } catch (e) {
         console.warn("Model files not found for saving", e)
       }
+
+      // model.onnx for the KMV simulator, when the project has one
+      await packSimModel(zip, this.fs, workspaceState.id)
     }
 
     // Generate Zip
@@ -120,6 +123,7 @@ export default class ProjectIOService {
       } catch (e) {
         console.warn("Model load from zip failed", e)
       }
+      await loadSimModel(zip, projectData.id, this.fs)
     }
 
     return { projectData, datasetData, entry }
