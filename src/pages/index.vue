@@ -47,10 +47,13 @@ import RobotPoker from "@/assets/images/png/Mask_Group_12.png"
 import SimulatorController from "@/components/SimulatorController.vue"; //Simulator Add
 import { aev } from '../../AE/AEsession.js'; //Simulator Add
 import { runSimulatorPython, stopSimulatorPython } from '@/store/simulator' //Simulator Add
+import { kmvBridge } from '@/engine/kmv/bridge' //Simulator Add
 
 //import { logkmv } from "@/components/SimulatorController.vue"; //Simulator Add
 
 const showSimulator = ref(false)//Simulator Add
+let offSimRun = null //Simulator Add
+let offSimStop = null //Simulator Add
 const isSimDocked = ref(false)//Simulator Add
 
 const confirm = useConfirm()
@@ -370,43 +373,24 @@ onMounted(() => {
   }
 
   //simulator add (start)
-  // ฟังก์ชันที่ปุ่มใน Unity KMV เรียกมายัง Vue IDE
-  window.runBlocklyFromSim = async () => {
+  // ปุ่มรันและหยุดในหน้า KMV หรือในฉาก Unity มาเป็นเหตุการณ์ ui.run และ ui.stop ของ bridge
+  offSimRun = kmvBridge.on('ui.run', async () => {
     const code = generateSimCode()
     if (!code) return
     await boardStore.upload_kmv(code)
-  }
-  window.stopBlocklyFromSim = () => {
+  })
+  offSimStop = kmvBridge.on('ui.stop', () => {
     stopSimulatorPython()
-  }
-
-  // รองรับการส่งข้อความผ่าน postMessage จาก Iframe KMV
-  const onSimMessage = event => {
-    if (event.data?.action === 'KMV_RUN_CODE') {
-      if (typeof window.runBlocklyFromSim === 'function') {
-        window.runBlocklyFromSim()
-      }
-    } else if (event.data?.action === 'KMV_STOP_CODE') {
-      if (typeof window.stopBlocklyFromSim === 'function') {
-        window.stopBlocklyFromSim()
-      }
-    }
-  }
-  window.addEventListener('message', onSimMessage)
-  window._kmv_onSimMessage = onSimMessage
+  })
 
 })
 
 onBeforeUnmount(() => {
-  if (typeof window !== 'undefined') {
-    if (window._kmv_onSimMessage) {
-      window.removeEventListener('message', window._kmv_onSimMessage)
-      delete window._kmv_onSimMessage
-    }
-    delete window.runBlocklyFromSim
-    delete window.stopBlocklyFromSim
-    stopSimulatorPython()
-  }
+  if (offSimRun) offSimRun()
+  if (offSimStop) offSimStop()
+  offSimRun = null
+  offSimStop = null
+  stopSimulatorPython()
 })
 // Simulator Add (end)
 
