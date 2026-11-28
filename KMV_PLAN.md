@@ -1,6 +1,6 @@
 # แผนสะพาน KMV v1 ฝั่ง IDE
 
-Branch `feat/kmv-protocol-v1` ทำตามแท็บ "โครงสร้างฝั่ง IDE" ใน [เอกสารโปรโตคอล](https://claude.ai/artifact/6ZrNgoKawLeRVJXsWSUvsx) ซิมใช้ข้อความ v1 ทั้งหมด หน้า KMV แปลงเป็นคำสั่งเดิมให้ build ปัจจุบันของ NECTEC และ AI ในซิมรันโมเดลจริงของโปรเจค ขั้น 8 รอโมดูล landmark (1–3) และการทดสอบร่วมในขั้น 9 รอ NECTEC หลังคุยวันจันทร์ 2026-11-30
+Branch `feat/kmv-protocol-v1` ทำตามแท็บ "โครงสร้างฝั่ง IDE" ใน [เอกสารโปรโตคอล](https://claude.ai/artifact/6ZrNgoKawLeRVJXsWSUvsx) ซิมใช้ข้อความ v1 ทั้งหมด หน้า KMV แปลงเป็นคำสั่งเดิมให้ build ปัจจุบันของ NECTEC และ AI ในซิมรันโมเดลจริงของโปรเจค ขั้น 8 (landmark ในซิม) ทำใน branch `feat/landmark-browser-training` ส่วนการทดสอบร่วมในขั้น 9 รอ NECTEC หลังคุยวันจันทร์ 2026-11-30
 
 ## สถานะ
 
@@ -13,7 +13,7 @@ Branch `feat/kmv-protocol-v1` ทำตามแท็บ "โครงสร้
 | 5 | `camera.js` รับภาพจาก Unity และทางสำรอง `getUserMedia` | เสร็จ 2026-11-28 |
 | 6 | ดึง `model.onnx` มากับโปรเจค, vision worker (onnxruntime-web) พร้อม preprocess ตามบอร์ด | เสร็จ 2026-11-28 |
 | 7 | ถอดผล YOLO11 และ slim_yolo_v2 + NMS | เสร็จ 2026-11-28 |
-| 8 | landmark ในซิม | รอโมดูล 1–3 (โมเดล landmark ใน IDE ยังไม่มี) |
+| 8 | landmark ในซิม | เสร็จ 2026-11-28 ใน branch `feat/landmark-browser-training`: บล็อก classify เดิมใช้โมเดล landmark จาก Designer ได้ทั้งมือ หน้า และร่างกาย (ดู `LANDMARK_PLAN.md`) |
 | 9 | หน้าทดสอบโปรโตคอล, ทดสอบร่วมกับ NECTEC, ทดสอบรวม | หน้าทดสอบเสร็จ 2026-11-28, ทดสอบร่วมรอ NECTEC |
 
 งานแก้ที่ทำเพิ่มบน branch นี้
@@ -147,7 +147,7 @@ AI (onnxruntime-web 1.31.1 จาก jsDelivr ใน Worker)
 
 ## ไม่ทำใน branch นี้
 
-- landmark ในซิม (ขั้น 8) ต้องมีโมเดล landmark ใน IDE จากโมดูล 1–3 ก่อน
+- landmark ในซิม (ขั้น 8) ทำแล้วใน branch `feat/landmark-browser-training` ซึ่งแตกจาก branch นี้
 - เสียงในซิม (ตัวเลือก A) `voice_runtime` ยังคืนค่าคงที่
 - ลบ `js.writePinToKMV` ออกจาก generator ต้องคุยกับ NECTEC ก่อน
 - บล็อกจาก plugin (I2C, SHT31, iKB-1, MQTT, NETPIE)
