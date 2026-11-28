@@ -10,7 +10,7 @@
         "build:icons": "node src/@iconify/build-icons.js",
         "i18n:check": "node scripts/i18n-check.mjs",
         "test:kmv": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/kmv/__tests__/*.test.mjs && python3 -B src/engine/kmv/__tests__/test_kmv_hal.py && python3 -B src/engine/kmv/__tests__/test_kmv_sim.py",
-        "test:ml": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/classifiers/__tests__/*.test.mjs src/engine/landmarks/__tests__/*.test.mjs && python3 -B src/engine/classifiers/__tests__/test_landmark_classifier.py"
+        "test:ml": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/classifiers/__tests__/*.test.mjs src/engine/landmarks/__tests__/*.test.mjs && python3 -B src/engine/classifiers/__tests__/test_landmark_classifier.py && python3 -B src/engine/classifiers/__tests__/test_classifier_runtime.py"
     },
     "dependencies": {
         "@casl/ability": "^6.2.0",

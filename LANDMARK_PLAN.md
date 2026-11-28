@@ -30,7 +30,7 @@ Feature ต้องคำนวณเหมือนกันทุกตัว
 | 3 | feature ของมือ JavaScript และ Python ตรงกัน | เสร็จ 2026-11-28 |
 | 4 | MediaPipe มือใน worker และสกัด feature จากภาพในชุดข้อมูล | เสร็จ 2026-11-28 |
 | 5 | โหนดใน Designer, เทรนในหน้า Train, เก็บ `model.json`, ข้อความสองภาษา | เสร็จ 2026-11-28 |
-| 6 | `classifier_runtime.py` ของ MaixCAM ใช้ทาง landmark | |
+| 6 | `classifier_runtime.py` ของ MaixCAM ใช้ทาง landmark | เสร็จ 2026-11-28 (ทดสอบด้วย maix ปลอม ยังไม่ได้ลองบนบอร์ด) |
 | 7 | ซิม KMV ใช้โมเดล landmark กับบล็อก classify เดิม | |
 | 8 | ร่างกายและหน้า | รอเลือกโมเดลร่างกายในเบราว์เซอร์ |
 
