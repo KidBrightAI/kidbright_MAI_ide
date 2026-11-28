@@ -246,3 +246,53 @@ test('worker errors become status error and the next run tries again', async () 
   s.vision.reset()
   assert.equal(s.vision.status, 'none')
 })
+
+test('designer landmark models: MediaPipe points in, the same prediction as the board out', async () => {
+  const fx = JSON.parse(fs.readFileSync(path.join(HERE, '../../classifiers/__tests__/fixtures-parity.json'), 'utf8'))
+  const model = fx.models.svc
+  const camera = { latest: null, setNeedFrames() {} }
+  const detected = []
+  let hands = []
+  const vision = new VisionRuntime({
+    camera,
+    modelSource: async () => ({ key: 'p:json', landmark: true, labels: ['FIST', 'OPEN', 'POINT'], read: async () => model }),
+    createWorker: () => {
+      throw new Error('the ONNX worker is not used for landmark models')
+    },
+    createLandmarkDetector: () => ({
+      init: async task => detected.push(['init', task]),
+      detect: async image => {
+        detected.push(['detect', image])
+
+        return { hands }
+      },
+    }),
+    frameToImage: async frame => `frame-${frame.id}`,
+    log: { warn() {} },
+  })
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+  await vision.prepare()
+  vision.load(['FIST', 'OPEN', 'POINT'])
+  await settle()
+  assert.equal(vision.status, 'ready')
+  assert.deepEqual(detected[0], ['init', 'hand'])
+
+  hands = [{ points: fx.features[0].points, score: 0.9 }]
+  camera.latest = { id: 1 }
+  vision.classify()
+  await settle()
+  await settle()
+  const r = vision.classify()
+  const want = fx.cases[0].expected.svc
+  assert.equal(r.class_id, want.class_id)
+  assert.equal(r.label, ['FIST', 'OPEN', 'POINT'][want.class_id], 'labels from the generated code, like the board runtime')
+  assert.ok(Math.abs(r.probability - want.probability) < 1e-12)
+
+  hands = []
+  camera.latest = { id: 2 }
+  vision.classify()
+  await settle()
+  await settle()
+  assert.deepEqual(vision.classify(), { label: 'None', class_id: -1, probability: 0 }, 'no hand: the MaixCAM runtime answer')
+  assert.deepEqual(detected.filter(d => d[0] === 'detect').map(d => d[1]), ['frame-1', 'frame-2'])
+})

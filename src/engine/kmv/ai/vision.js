@@ -4,6 +4,9 @@
 // ผลจึงช้ากว่าภาพราวหนึ่งรอบการรันโมเดล ส่วนบนบอร์ดจริงรอผลของภาพนั้น
 import { cameraSource } from '../camera.js'
 import { classifyResult, decodeSlimYoloV2, decodeYolo11, toImageSpace } from './decode.js'
+import { predict as predictFeatures } from '../../classifiers/index.js'
+import { bestHand, LandmarkDetector } from '../../landmarks/detector.js'
+import { computeFeatures } from '../../landmarks/features.js'
 
 export const WORKER_URL = '/src/static/KMV/kmv-vision-worker.js'
 
@@ -46,6 +49,9 @@ export function modelSpec({ projectType, modelType, boardId, mud } = {}) {
   return null
 }
 
+// classifier_runtime.py ของ MaixCAM คืนค่านี้เมื่อไม่เจอมือ
+const NO_LANDMARKS = Object.freeze({ label: 'None', class_id: -1, probability: 0 })
+
 function firstOutput(outputs) {
   return outputs[Object.keys(outputs)[0]]
 }
@@ -73,8 +79,11 @@ async function frameImage(frame) {
 }
 
 export class VisionRuntime {
-  constructor({ camera, modelSource, createWorker, frameToImage, log } = {}) {
+  constructor({ camera, modelSource, createWorker, createLandmarkDetector, frameToImage, log } = {}) {
     this.camera = camera
+    this.createLandmarkDetector = createLandmarkDetector || (() => new LandmarkDetector())
+    this.landmarks = null
+    this.landmarkModel = null
     this.modelSource = modelSource || (async () => null)
     this.createWorker = createWorker || (() => new Worker(WORKER_URL))
     this.frameToImage = frameToImage || frameImage
@@ -131,6 +140,7 @@ export class VisionRuntime {
   async _load(markChecked) {
     this.status = 'loading'
     const source = await this.modelSource()
+    if (source && source.landmark) return this._loadLandmark(source, markChecked)
     const spec = source ? modelSpec(source.info) : null
     if (!source || !spec) return this._missing()
     if (!this.labels.length && Array.isArray(source.labels)) this.labels = source.labels.map(String)
@@ -148,6 +158,36 @@ export class VisionRuntime {
     await this._request({ type: 'load', model: bytes }, [bytes])
     this.loadedKey = source.key || null
     this.status = 'ready'
+  }
+
+  // โมเดลจาก Designer (model.json): landmark จาก MediaPipe แล้วทำนายด้วยตัวจำแนกชุดเดียวกับตอนเทรน
+  async _loadLandmark(source, markChecked) {
+    if (!this.labels.length && Array.isArray(source.labels)) this.labels = source.labels.map(String)
+    if (!(source.key && source.key === this.loadedKey && this.landmarkModel)) {
+      const model = await source.read()
+      if (!model) return this._missing()
+      this.landmarkModel = model
+    }
+    markChecked()
+    const feature = this.landmarkModel.feature || { type: 'hand21', landmark: 'hand' }
+    this.spec = { task: 'classify', pipeline: 'landmark', landmark: feature.landmark || 'hand', featureType: feature.type }
+    if (!this.landmarks) this.landmarks = this.createLandmarkDetector()
+    await this.landmarks.init(this.spec.landmark)
+    this.loadedKey = source.key || null
+    this.status = 'ready'
+  }
+
+  async _runLandmarkFrame(frame) {
+    const image = await this.frameToImage(frame)
+    if (!image) return
+    const hand = bestHand(await this.landmarks.detect(image))
+    let result = NO_LANDMARKS
+    if (hand) {
+      const r = predictFeatures(this.landmarkModel, computeFeatures(this.spec.featureType, hand.points))
+      result = { class_id: r.class_id, label: this.labels[r.class_id] ?? r.label, probability: r.probability }
+    }
+    this.latest = { frameId: frame.id, landmarkResult: result }
+    this.classified = null
   }
 
   _missing() {
@@ -198,6 +238,7 @@ export class VisionRuntime {
   }
 
   async _runFrame(frame) {
+    if (this.spec.pipeline === 'landmark') return this._runLandmarkFrame(frame)
     const image = await this.frameToImage(frame)
     if (!image) return
     const transfer = typeof image.close === 'function' ? [image] : []
@@ -211,6 +252,7 @@ export class VisionRuntime {
   classify() {
     this._pump()
     if (!this.latest || !this.spec || this.spec.task !== 'classify') return null
+    if (this.spec.pipeline === 'landmark') return { ...this.latest.landmarkResult }
     if (!this.classified) this.classified = classifyResult(firstOutput(this.latest.outputs).data, this.labels, { probability: this.spec.probability })
 
     return this.classified

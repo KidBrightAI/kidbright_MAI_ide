@@ -332,6 +332,20 @@ export async function simModelSource() {
   const ws = useWorkspaceStore()
   if (!ws.id || !ws.model || !ws.model.hash) return null
 
+  // landmarks + ตัวจำแนกที่เทรนใน Designer: ไฟล์โมเดลคือ model.json ของโปรเจคเอง
+  if (ws.model.type === 'json') {
+    return {
+      key: `${ws.id}:${ws.model.hash}`,
+      landmark: true,
+      labels: labelNames(ws.labels),
+      read: async () => {
+        const file = await ws.$fs.readAsFile(`${ws.id}/model.json`)
+
+        return file ? JSON.parse(await file.text()) : null
+      },
+    }
+  }
+
   return {
     key: `${ws.id}:${ws.model.hash}`,
     info: { projectType: ws.projectType, modelType: ws.trainConfig?.modelType, boardId: ws.currentBoard?.id },
