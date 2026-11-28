@@ -3,9 +3,9 @@
 // ไม่ผูกกับ Vue หน้า Train ส่ง callback มารับความคืบหน้า
 import { trainInWorker } from '../classifiers/train-in-worker.js'
 import { extractFeatures } from './detector.js'
-import { FEATURE_SPECS } from './features.js'
+import { FEATURE_BY_LANDMARK, FEATURE_SPECS } from './features.js'
 
-export const FEATURE_BY_LANDMARK = Object.freeze({ hand: 'hand21', face: 'face97', body: 'pose17' })
+export { FEATURE_BY_LANDMARK }
 
 // ค่าจากโหนด FeatureClassifier ใน Designer → ค่าตั้งของตัวจำแนก
 export function classifierOptions(config) {

@@ -13,6 +13,9 @@ export const FACE_POINTS = Object.freeze([
   '1 10 152 234 454',
 ].join(' ').split(' ').map(Number))
 
+// ชนิด landmark ในโหนดของ Designer → ชนิด feature
+export const FEATURE_BY_LANDMARK = Object.freeze({ hand: 'hand21', face: 'face97', body: 'pose17' })
+
 export const FEATURE_SPECS = Object.freeze({
   // 21 จุดของมือแบบ MediaPipe: 0 ข้อมือ, 5 โคนนิ้วชี้, 17 โคนนิ้วก้อย
   hand21: Object.freeze({ landmark: 'hand', points: 21, dim: 40 }),

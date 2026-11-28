@@ -2,14 +2,8 @@
 import { useI18n } from "vue-i18n"
 import { useWorkspaceStore } from "@/store/workspace"
 import { modelLandmark, predictImage } from "@/engine/landmarks/predict-image"
-
-const props = defineProps({
-  // (kind) => detector, so the dialog reuses the Train page's loaded models
-  detectorFor: {
-    type: Function,
-    required: true,
-  },
-})
+import { sharedDetector } from "@/engine/landmarks/detectors"
+import { pointRadius, skeletonLines, visiblePoints } from "@/engine/landmarks/skeleton"
 
 // Try the landmark model from the designer before sending it to the board:
 // live from the webcam, or on a picture chosen from the computer.
@@ -47,6 +41,25 @@ function show(res) {
   label.value = t('dialog.tryModel.result', { label: res.result.label, percent: Math.round(res.result.probability * 100) })
 }
 
+// lines and points as in the Capture step's LandmarkImageDisplay
+function drawSkeleton(ctx, kind, k, r) {
+  ctx.strokeStyle = '#00e676'
+  ctx.lineWidth = r * 0.6
+  ctx.lineCap = 'round'
+  for (const [[x1, y1], [x2, y2]] of skeletonLines(kind, last.points)) {
+    ctx.beginPath()
+    ctx.moveTo(x1 * k, y1 * k)
+    ctx.lineTo(x2 * k, y2 * k)
+    ctx.stroke()
+  }
+  ctx.fillStyle = '#ff1744'
+  for (const [x, y] of visiblePoints(last.points)) {
+    ctx.beginPath()
+    ctx.arc(x * k, y * k, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+}
+
 function draw(source, w, h) {
   const cv = canvas.value
   if (!cv) return
@@ -56,20 +69,14 @@ function draw(source, w, h) {
   const ctx = cv.getContext('2d')
   ctx.drawImage(source, 0, 0, cv.width, cv.height)
   if (!last.points || !last.w) return
-  const k = cv.width / last.w
-  ctx.fillStyle = '#00e676'
-  for (const [x, y] of last.points) {
-    if (x < 0 || y < 0) continue
-    ctx.beginPath()
-    ctx.arc(x * k, y * k, model && modelLandmark(model) === 'face' ? 1.5 : 4, 0, Math.PI * 2)
-    ctx.fill()
-  }
+  const kind = modelLandmark(model)
+  drawSkeleton(ctx, kind, cv.width / last.w, pointRadius(kind, cv.width, cv.height))
 }
 
 async function detectOnce(bitmap) {
   const w = bitmap.width
   const h = bitmap.height
-  const res = await predictImage({ detector: props.detectorFor(modelLandmark(model)), model, image: bitmap })
+  const res = await predictImage({ detector: sharedDetector(modelLandmark(model)), model, image: bitmap })
   show({ ...res, w, h })
 }
 
@@ -148,7 +155,7 @@ watch(isDialogVisible, async open => {
   status.value = t('dialog.tryModel.loading')
   try {
     await loadModel()
-    await props.detectorFor(modelLandmark(model)).init(modelLandmark(model))
+    await sharedDetector(modelLandmark(model)).init(modelLandmark(model))
     await startCamera()
   } catch (e) {
     status.value = t('dialog.tryModel.failed', { error: e.message })

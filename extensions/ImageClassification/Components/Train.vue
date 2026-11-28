@@ -78,10 +78,7 @@
         </div>
       </Pane>
     </Splitpanes>    
-    <TryLandmarkModelDialog
-      v-model:isDialogVisible="tryOpen"
-      :detector-for="detectorFor"
-    />
+    <TryLandmarkModelDialog v-model:isDialogVisible="tryOpen" />
   </div>
 </template>
 
@@ -101,7 +98,7 @@ import { Splitpanes, Pane } from 'splitpanes'
 import 'splitpanes/dist/splitpanes.css'
 import { onMounted } from 'vue'
 import { useDatasetStore } from '@/store/dataset'
-import { createDetector } from '@/engine/landmarks/detectors'
+import { sharedDetector, sharedFeatureCache } from '@/engine/landmarks/detectors'
 import { trainLandmarkModel } from '@/engine/landmarks/train-landmark'
 import { LandmarkJson } from '@/engine/model-formats'
 
@@ -111,15 +108,10 @@ const datasetStore = useDatasetStore()
 const { t } = useI18n()
 
 // Landmarks + a classifier train in the browser; the CNN trains on Colab.
-// Each landmark model loads once per page, and features are cached per
-// image so a retrain with another classifier does not look again.
-const detectors = new Map()
-const detectorFor = kind => {
-  if (!detectors.has(kind)) detectors.set(kind, createDetector(kind))
-
-  return detectors.get(kind)
-}
-const featureCache = new Map()
+// Each landmark model loads once per page (shared with the Capture and
+// Annotate steps), and features are cached per picture, so a retrain with
+// another classifier, or a picture already checked there, is not looked
+// at again.
 const browserBusy = ref(false)
 const browserStatus = ref('')
 const pipeline = computed(() => (workspaceStore.trainConfig?.pipeline === 'landmark' ? 'landmark' : 'cnn'))
@@ -190,8 +182,8 @@ const trainInBrowser = async () => {
       config,
       items,
       labels,
-      detector: detectorFor(config.landmark),
-      cache: featureCache,
+      detector: sharedDetector(config.landmark),
+      cache: sharedFeatureCache,
       getImage: item => datasetStore.getDataAsFile(`${item.id}.${item.ext}`),
       labelOf: item => item.class,
       onStage: stage => {

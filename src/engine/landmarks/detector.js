@@ -90,8 +90,10 @@ export function bestObject(result) {
   return best
 }
 
+export const featureCacheKey = (featureType, id) => `${featureType}:${id}`
+
 async function featureOf(item, { detector, featureType, getImage, cache }) {
-  const key = `${featureType}:${item.id}`
+  const key = featureCacheKey(featureType, item.id)
   if (cache && cache.has(key)) return cache.get(key)
   const found = bestObject(await detector.detect(await getImage(item)))
   const feat = found ? computeFeatures(featureType, found.points) : null
