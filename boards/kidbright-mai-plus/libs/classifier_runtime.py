@@ -69,11 +69,30 @@ class _Body:
 
 FINDERS = {"hand": _Hand, "face": _Face, "body": _Body}
 
+# The MaixPy models each kind needs, and the firmware that first has them
+# where the MaixPy docs say (hand_landmarks.md, face_landmarks.md).
+NEEDED = {
+    "hand": (("hand_landmarks.mud",), "4.9.3"),
+    "face": (("yolov8n_face.mud", "face_landmarks.mud"), "4.10.0"),
+    "body": (("yolo11n_pose.mud",), None),
+}
+
+
+def _check_maixpy_models(kind):
+    names, version = NEEDED[kind]
+    missing = [n for n in names if not os.path.exists(f"{MAIXPY_MODELS}/{n}")]
+    if missing:
+        need = f"MaixPy {version} or later" if version else "a newer MaixPy"
+        raise RuntimeError(
+            f"{', '.join(missing)} not found in {MAIXPY_MODELS}: this {kind} model needs {need} on the board. Update the board's firmware."
+        )
+
 
 class _Landmarks:
     def __init__(self, path, labels):
         from landmark_classifier import LandmarkClassifier
         self._classifier = LandmarkClassifier(path, labels=labels)
+        _check_maixpy_models(self._classifier.landmark)
         self._find = FINDERS[self._classifier.landmark]()
 
     def classify(self, img):

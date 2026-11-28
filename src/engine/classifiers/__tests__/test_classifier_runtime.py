@@ -110,11 +110,26 @@ class LandmarkPathTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         cr.MODEL_DIR = self.tmp.name
+        # MaixPy's own models in /root/models, as on a board with recent firmware
+        self._exists = os.path.exists
+        self.firmware = {'hand_landmarks.mud', 'yolov8n_face.mud', 'face_landmarks.mud', 'yolo11n_pose.mud'}
+        cr.os.path.exists = lambda p: (p.startswith('/root/models/') and p.rsplit('/', 1)[1] in self.firmware) or self._exists(p)
         FakeHandLandmarks.hands = []
         FakeHandLandmarks.calls = []
 
     def tearDown(self):
+        cr.os.path.exists = self._exists
         self.tmp.cleanup()
+
+    def test_old_firmware_says_which_models_are_missing(self):
+        import landmark_classifier as lc
+        faces = [case['points'] for case in FX['face'][:2]]
+        self.save('f.json', self.knn('face97', 'face', [lc.face97_features(p) for p in faces], ['a', 'b']))
+        self.firmware = {'hand_landmarks.mud', 'yolo11n_pose.mud'}
+        with self.assertRaises(RuntimeError) as ctx:
+            cr.Classifier('f', ['a', 'b'])
+        self.assertIn('yolov8n_face.mud, face_landmarks.mud', str(ctx.exception))
+        self.assertIn('MaixPy 4.10.0 or later', str(ctx.exception))
 
     def save(self, name, model):
         with open(os.path.join(self.tmp.name, name), 'w') as f:

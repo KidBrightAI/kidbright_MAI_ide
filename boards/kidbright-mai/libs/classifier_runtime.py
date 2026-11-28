@@ -17,10 +17,10 @@ class Classifier:
         mean=None, norm=None,
         first_layer_conv_no_pad=False,
     ):
-        # A landmark model from the IDE's designer needs MaixPy's hand
-        # landmark model, which MaixPy3 on V831 does not have.
+        # A landmark model from the IDE's designer needs MaixPy's hand, face
+        # or body landmark models, which MaixPy3 on V831 does not have.
         if os.path.exists(f"/root/model/{hash}.json"):
-            raise RuntimeError("This model uses hand landmarks, which mAI (V831) cannot detect. Use mAI Plus or the simulator.")
+            raise RuntimeError("This model uses landmarks (hands, faces or bodies), which mAI (V831) cannot detect. Use mAI Plus or the simulator.")
         self.labels = list(labels)
         self.input_size = input_size
         m = {
