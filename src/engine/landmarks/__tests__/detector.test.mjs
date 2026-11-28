@@ -83,3 +83,57 @@ test('extractFeatures: features per image, skips images without a hand or label,
   await extractFeatures(args)
   assert.deepEqual(seen, ['a', 'b', 'c', 'd'], 'the second run reads no image: everything came from the cache')
 })
+
+test('a picture that cannot be opened is left out, not the whole training', async () => {
+  const detector = { detect: async image => ({ w: 1, h: 1, objects: [{ points: HAND, score: 1 }], image }) }
+  const items = [{ id: 'a', class: 'x' }, { id: 'ds_store', class: 'x' }, { id: 'c', class: 'y' }]
+  const getImage = async item => {
+    if (item.id === 'ds_store') throw new Error('The source image could not be decoded.')
+
+    return item.id
+  }
+  const cache = new Map()
+  const out = await extractFeatures({ detector, items, featureType: 'hand21', getImage, labelOf: i => i.class, labels: ['x', 'y'], cache })
+  assert.equal(out.X.length, 2)
+  assert.deepEqual(out.unreadable, ['ds_store'])
+  assert.deepEqual(out.skipped, [])
+  assert.match(out.firstError.message, /could not be decoded/)
+  assert.equal(cache.has('hand21:ds_store'), false, 'not cached, so it is tried again next time')
+
+  const broken = { detect: async () => {
+    throw new Error('detector worker error')
+  } }
+  await assert.rejects(
+    extractFeatures({ detector: broken, items, featureType: 'hand21', getImage: async i => i.id, labelOf: i => i.class, labels: ['x', 'y'] }),
+    /detector worker error/,
+    'nothing could be read: the detector is broken, so say so',
+  )
+})
+
+test('a worker that fails to load is replaced on the next request', async () => {
+  const made = []
+  const det = new LandmarkDetector({
+    createWorker: () => {
+      const w = {
+        n: made.length,
+        terminated: false,
+        postMessage(msg) {
+          // the first worker never loads; the second one answers
+          if (w.n === 0) Promise.resolve().then(() => w.onerror({ message: 'importScripts failed' }))
+          else Promise.resolve().then(() => w.onmessage({ data: msg.type === 'init' ? { type: 'ready', id: msg.id } : { type: 'result', id: msg.id, w: 1, h: 1, objects: [] } }))
+        },
+        terminate() {
+          w.terminated = true
+        },
+      }
+      made.push(w)
+
+      return w
+    },
+  })
+  await assert.rejects(det.init('hand'), /importScripts failed/)
+  assert.equal(made[0].terminated, true)
+  const r = await det.detect('img')
+  assert.deepEqual(r.objects, [])
+  assert.equal(made.length, 2)
+})

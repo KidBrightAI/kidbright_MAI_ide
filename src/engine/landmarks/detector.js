@@ -31,6 +31,10 @@ export class WorkerClient {
       for (const { reject } of this.requests.values()) reject(err)
       this.requests.clear()
       this.ready = null
+
+      // a worker that failed to load never answers: start a new one on the next request
+      if (this.worker) this.worker.terminate()
+      this.worker = null
     }
   }
 
@@ -66,12 +70,14 @@ export class LandmarkDetector extends WorkerClient {
   init(task = 'hand') {
     if (this.ready && this.task === task) return this.ready
     this.task = task
-    this.ready = this._request({ type: 'init', task }).catch(e => {
-      this.ready = null
+    const ready = this._request({ type: 'init', task }).catch(e => {
+      // forget only this attempt, not a newer one started meanwhile
+      if (this.ready === ready) this.ready = null
       throw e
     })
+    this.ready = ready
 
-    return this.ready
+    return ready
   }
 
   async detect(image) {
@@ -102,20 +108,36 @@ async function featureOf(item, { detector, featureType, getImage, cache }) {
   return feat
 }
 
+// feature ของภาพหนึ่งภาพ หรือ error ถ้าเปิดภาพไม่ได้ (ไฟล์เสีย ไม่ใช่ภาพ หรือหายไปจาก storage)
+async function tryFeatureOf(item, options) {
+  try {
+    return { feat: await featureOf(item, options) }
+  } catch (error) {
+    return { error }
+  }
+}
+
 /**
- * feature ของภาพทั้งชุดสำหรับเทรน ภาพที่หาไม่เจอถูกข้ามและรายงานใน skipped
+ * feature ของภาพทั้งชุดสำหรับเทรน
+ *   ภาพที่หาไม่เจอถูกข้ามและรายงานใน skipped, ภาพที่เปิดไม่ได้ถูกข้ามและรายงานใน unreadable พร้อม error แรก
+ *   ถ้าไม่มีภาพไหนเปิดได้เลยจะโยน error แรก เพราะน่าจะเป็นปัญหาของตัวหา landmark ไม่ใช่ของภาพ
  *   detector: LandmarkDetector (มือ หน้า) หรือ PoseDetector (ร่างกาย) ที่ init แล้ว
  *   items: รายการในชุดข้อมูล, getImage(item) → Blob, labelOf(item) → ชื่อ label
- *   cache: Map ไว้ใช้ซ้ำเมื่อเทรนใหม่ด้วยตัวจำแนกอื่น (key = ชนิด feature + id ของภาพ)
+ *   cache: Map ไว้ใช้ซ้ำเมื่อเทรนใหม่ด้วยตัวจำแนกอื่น (key = ชนิด feature + id ของภาพ) ไม่เก็บภาพที่เปิดไม่ได้
  */
 export async function extractFeatures({ detector, items, featureType, getImage, labelOf, labels, cache, onProgress }) {
   const X = []
   const y = []
   const skipped = []
+  const unreadable = []
+  let firstError = null
   for (let i = 0; i < items.length; i++) {
-    const feat = await featureOf(items[i], { detector, featureType, getImage, cache })
+    const { feat, error } = await tryFeatureOf(items[i], { detector, featureType, getImage, cache })
     const cls = labels.indexOf(labelOf(items[i]))
-    if (feat && cls >= 0) {
+    if (error) {
+      unreadable.push(items[i].id)
+      firstError = firstError || error
+    } else if (feat && cls >= 0) {
       X.push(feat)
       y.push(cls)
     } else {
@@ -123,6 +145,7 @@ export async function extractFeatures({ detector, items, featureType, getImage, 
     }
     if (onProgress) onProgress({ done: i + 1, total: items.length })
   }
+  if (firstError && unreadable.length === items.length) throw firstError
 
-  return { X, y, skipped }
+  return { X, y, skipped, unreadable, firstError }
 }

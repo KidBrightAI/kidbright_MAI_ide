@@ -16,20 +16,25 @@ const canvas = ref(null)
 const status = ref('')
 const label = ref('')
 const cameraOn = ref(false)
+const starting = ref(false)
+
+const NOTHING = { points: null, result: null, w: 0, h: 0 }
 
 let model = null
+let preparing = Promise.resolve()
 let video = null
 let stream = null
 let looping = false
 let busy = false
-let last = { points: null, result: null, w: 0, h: 0 }
+let last = NOTHING
+
+// Opening the window, starting the camera, choosing a picture and closing
+// each begin a new view. Work that finishes after its view has ended is
+// dropped, so a camera that was slow to start never runs in a closed
+// window and a late answer never lands on another picture.
+let view = 0
 
 const what = () => t(`train.browser.what.${modelLandmark(model)}`)
-
-async function loadModel() {
-  const file = await workspaceStore.$fs.readAsFile(`${workspaceStore.id}/model.json`)
-  model = JSON.parse(await file.text())
-}
 
 function show(res) {
   last = res
@@ -73,93 +78,142 @@ function draw(source, w, h) {
   drawSkeleton(ctx, kind, cv.width / last.w, pointRadius(kind, cv.width, cv.height))
 }
 
-async function detectOnce(bitmap) {
+async function detectOnce(bitmap, mine) {
   const w = bitmap.width
   const h = bitmap.height
   const res = await predictImage({ detector: sharedDetector(modelLandmark(model)), model, image: bitmap })
-  show({ ...res, w, h })
+  if (mine === view) show({ ...res, w, h })
 }
 
-function loop() {
-  if (!looping) return
+function loop(mine) {
+  if (!looping || mine !== view) return
   if (video && video.videoWidth) {
     draw(video, video.videoWidth, video.videoHeight)
     if (!busy) {
       busy = true
       createImageBitmap(video)
-        .then(detectOnce)
+        .then(bitmap => detectOnce(bitmap, mine))
         .catch(e => console.warn('[try model]', e))
         .finally(() => {
           busy = false
         })
     }
   }
-  requestAnimationFrame(loop)
+  requestAnimationFrame(() => loop(mine))
 }
 
+// ends the current view: stops the camera and anything still starting
 function stopCamera() {
+  view++
   looping = false
   cameraOn.value = false
+  starting.value = false
   if (stream) stream.getTracks().forEach(tr => tr.stop())
   stream = null
   video = null
 }
 
+async function loadModel() {
+  const file = await workspaceStore.$fs.readAsFile(`${workspaceStore.id}/model.json`)
+  model = JSON.parse(await file.text())
+}
+
+// the model file and its landmark detector, once per opening
+async function prepare() {
+  await loadModel()
+  await sharedDetector(modelLandmark(model)).init(modelLandmark(model))
+}
+
+// the stream for this view, or null when it could not start or the view ended
+async function openStream(mine) {
+  let s
+  try {
+    await preparing
+  } catch (e) {
+    if (mine === view) status.value = t('dialog.tryModel.failed', { error: e.message })
+
+    return null
+  }
+  if (mine !== view) return null
+  try {
+    s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+  } catch (e) {
+    if (mine === view) status.value = t('dialog.tryModel.noCamera')
+
+    return null
+  }
+  if (mine === view) return s
+  s.getTracks().forEach(tr => tr.stop())
+
+  return null
+}
+
 async function startCamera() {
   stopCamera()
+  const mine = view
+  starting.value = true
   status.value = t('dialog.tryModel.loading')
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
-  } catch (e) {
-    status.value = t('dialog.tryModel.noCamera')
-
-    return
-  }
+  const s = await openStream(mine)
+  if (mine !== view) return
+  starting.value = false
+  if (!s) return
+  stream = s
   video = document.createElement('video')
   video.muted = true
   video.playsInline = true
-  video.srcObject = stream
-  await video.play()
+  video.srcObject = s
+  try {
+    await video.play()
+  } catch (e) {
+    if (mine === view) status.value = t('dialog.tryModel.noCamera')
+
+    return
+  }
+  if (mine !== view) return
   cameraOn.value = true
   status.value = ''
   looping = true
-  loop()
+  loop(mine)
 }
 
-async function chooseImage() {
+async function tryPicture(file) {
+  stopCamera()
+  const mine = view
+  status.value = t('dialog.tryModel.loading')
+  try {
+    await preparing
+    const shown = await createImageBitmap(file)
+    if (mine !== view) return
+    last = NOTHING
+    label.value = ''
+    draw(shown, shown.width, shown.height)
+    await detectOnce(await createImageBitmap(file), mine)
+    if (mine !== view) return
+    draw(shown, shown.width, shown.height)
+    status.value = ''
+  } catch (e) {
+    if (mine === view) status.value = t('dialog.tryModel.failed', { error: e.message })
+  }
+}
+
+function chooseImage() {
   const input = document.createElement('input')
   input.type = 'file'
   input.accept = 'image/*'
-  input.onchange = async () => {
+  input.onchange = () => {
     const file = input.files && input.files[0]
-    if (!file) return
-    stopCamera()
-    status.value = t('dialog.tryModel.loading')
-    const shown = await createImageBitmap(file)
-    last = { points: null, result: null, w: 0, h: 0 }
-    draw(shown, shown.width, shown.height)
-    await detectOnce(await createImageBitmap(file))
-    draw(shown, shown.width, shown.height)
-    status.value = ''
+    if (file) tryPicture(file)
   }
   input.click()
 }
 
-watch(isDialogVisible, async open => {
-  if (!open) {
-    stopCamera()
-
-    return
-  }
+watch(isDialogVisible, open => {
+  stopCamera()
+  if (!open) return
+  last = NOTHING
   label.value = ''
-  status.value = t('dialog.tryModel.loading')
-  try {
-    await loadModel()
-    await sharedDetector(modelLandmark(model)).init(modelLandmark(model))
-    await startCamera()
-  } catch (e) {
-    status.value = t('dialog.tryModel.failed', { error: e.message })
-  }
+  preparing = prepare()
+  startCamera()
 })
 
 onBeforeUnmount(stopCamera)
@@ -198,7 +252,7 @@ onBeforeUnmount(stopCamera)
         <VBtn
           variant="tonal"
           prepend-icon="mdi-camera"
-          :disabled="cameraOn"
+          :disabled="cameraOn || starting"
           @click="startCamera"
         >
           {{ $t('dialog.tryModel.camera') }}

@@ -43,8 +43,9 @@ export async function trainLandmarkModel({ config, items, labels, detector, getI
   stage('loading')
   await detector.init(config.landmark)
   stage('extracting')
-  const { X, y, skipped } = await extractFeatures({ detector, items, featureType, getImage, labelOf, labels, cache, onProgress })
-  if (!X.length) return { model: null, report: null, skipped, used: 0, missing: [...labels] }
+  const { X, y, skipped, unreadable, firstError } = await extractFeatures({ detector, items, featureType, getImage, labelOf, labels, cache, onProgress })
+  const unread = { unreadable, unreadableError: firstError ? firstError.message : '' }
+  if (!X.length) return { model: null, report: null, skipped, ...unread, used: 0, missing: [...labels] }
   stage('training')
   const { model, report } = await train({
     kind: config.classifier,
@@ -57,5 +58,5 @@ export async function trainLandmarkModel({ config, items, labels, detector, getI
     seed: 1,
   }, { onEpoch })
 
-  return { model, report, skipped, used: X.length, missing: labelsWithoutSamples(y, labels) }
+  return { model, report, skipped, ...unread, used: X.length, missing: labelsWithoutSamples(y, labels) }
 }

@@ -36,6 +36,15 @@
         >
           {{ $t('train.browser.v831') }}
         </VAlert>
+        <VAlert
+          v-if="pipeline === 'landmark' && labelsChanged"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="ma-2"
+        >
+          {{ $t('train.browser.labelsChanged') }}
+        </VAlert>
         <VTabs v-model="tab">
           <VTab value="Message">
             {{ $t('train.shared.messageLog') }} {{ serverStore.epoch && serverStore.totalEpoch ? `(${serverStore.epoch}/${serverStore.totalEpoch})` : '' }}              
@@ -117,6 +126,28 @@ const browserStatus = ref('')
 const pipeline = computed(() => (workspaceStore.trainConfig?.pipeline === 'landmark' ? 'landmark' : 'cnn'))
 const isV831 = computed(() => workspaceStore.currentBoard?.id === 'kidbright-mai')
 const hasLandmarkModel = computed(() => workspaceStore.model?.type === 'json')
+
+// The model names its classes with the labels it was trained on (in the
+// simulator and on the board as well). If labels were added, removed or
+// renamed since, say so: the model has to be trained again.
+const modelLabels = ref(null)
+const readModelLabels = async () => {
+  modelLabels.value = null
+  if (!hasLandmarkModel.value) return
+  try {
+    const file = await workspaceStore.$fs.readAsFile(`${workspaceStore.id}/model.json`)
+    modelLabels.value = JSON.parse(await file.text()).labels || null
+  } catch (e) {
+    modelLabels.value = null
+  }
+}
+watch(() => workspaceStore.model?.hash, readModelLabels, { immediate: true })
+const labelsChanged = computed(() => {
+  if (!modelLabels.value) return false
+  const now = workspaceStore.labels.map(l => String(l.label)).sort()
+
+  return JSON.stringify(now) !== JSON.stringify(modelLabels.value)
+})
 const tryOpen = ref(false)
 
 const tab = ref(0)
@@ -134,6 +165,7 @@ const percent = v => `${Math.round((v || 0) * 100)}%`
 
 const logReport = (out, what) => {
   if (out.skipped.length) log(t('train.browser.skipped', { count: out.skipped.length, what }))
+  if (out.unreadable.length) log(t('train.browser.unreadable', { count: out.unreadable.length, error: out.unreadableError }))
   if (out.missing.length) log(t('train.browser.missingClass', { labels: out.missing.join(', ') }))
   if (!out.report) return
   const { train: tr, validation: va } = out.report
@@ -161,23 +193,13 @@ const saveBrowserModel = async out => {
   }
 }
 
-const trainInBrowser = async () => {
-  if (browserBusy.value) return
-  if (modelDesigner.value) await modelDesigner.value.saveGraph()
-  const config = workspaceStore.trainConfig
-  const labels = workspaceStore.labels.map(l => String(l.label)).sort()
-  const items = datasetStore.data.filter(d => d.class && labels.includes(d.class))
-  if (!items.length) {
-    toast.error(t('train.browser.noLabels'))
-
-    return
-  }
-  browserBusy.value = true
+// the run itself; trainInBrowser guards it and resets the busy state
+const runBrowserTraining = async (config, labels, items) => {
   serverStore.messagesLog = []
   serverStore.matric = []
   tab.value = 'Message'
+  const what = t(`train.browser.what.${config.landmark}`)
   try {
-    const what = t(`train.browser.what.${config.landmark}`)
     const out = await trainLandmarkModel({
       config,
       items,
@@ -206,6 +228,24 @@ const trainInBrowser = async () => {
     console.error('[train] browser training failed', e)
     log(t('train.browser.failed', { error: e.message }))
     toast.error(t('train.browser.failed', { error: e.message }))
+  }
+}
+
+const trainInBrowser = async () => {
+  if (browserBusy.value) return
+
+  // busy before the first await, so a quick second click cannot start another run
+  browserBusy.value = true
+  try {
+    if (modelDesigner.value) await modelDesigner.value.saveGraph()
+    const labels = workspaceStore.labels.map(l => String(l.label)).sort()
+    const items = datasetStore.data.filter(d => d.class && labels.includes(d.class))
+    if (!items.length) {
+      toast.error(t('train.browser.noLabels'))
+
+      return
+    }
+    await runBrowserTraining(workspaceStore.trainConfig, labels, items)
   } finally {
     browserBusy.value = false
     browserStatus.value = ''

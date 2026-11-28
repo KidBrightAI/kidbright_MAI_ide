@@ -2,6 +2,8 @@
 
 Run: python3 src/engine/classifiers/__tests__/test_landmark_classifier.py
 """
+import contextlib
+import io
 import json
 import os
 import sys
@@ -40,17 +42,23 @@ class ParityTest(unittest.TestCase):
                 # exp() of the platform may differ from V8's in the last bit
                 self.assertAlmostEqual(got['probability'], want['probability'], places=12, msg=kind)
 
-    def test_model_file_and_labels_from_the_generated_code(self):
+    def test_model_file_and_the_models_own_labels(self):
         model = FX['models']['svc']
+        want = FX['cases'][0]['expected']['svc']
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, 'abc.json')
             with open(path, 'w') as f:
                 json.dump(model, f)
-            clf = lc.LandmarkClassifier(path, labels=['FIST', 'OPEN', 'POINT'])
             points = FX['features'][0]['points']
-            r = clf.classify_points(points)
-            self.assertIn(r['label'], ('FIST', 'OPEN', 'POINT'))
-            self.assertEqual(set(r), {'label', 'class_id', 'probability'})
+            # labels changed after training: one added, so the code's list is longer and sorts differently
+            for code_labels in (model['labels'], ['FIST', 'OPEN', 'POINT'], ['fist', 'ok', 'open', 'point']):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    clf = lc.LandmarkClassifier(path, labels=code_labels)
+                self.assertEqual('train it again' in out.getvalue(), code_labels != model['labels'])
+                r = clf.classify_points(points)
+                self.assertEqual((r['label'], r['class_id']), (want['label'], want['class_id']), code_labels)
+                self.assertEqual(set(r), {'label', 'class_id', 'probability'})
             bad = os.path.join(tmp, 'bad.json')
             with open(bad, 'w') as f:
                 json.dump({'format': 'other'}, f)

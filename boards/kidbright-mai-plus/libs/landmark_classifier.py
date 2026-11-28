@@ -266,13 +266,16 @@ def load(path):
 
 
 class LandmarkClassifier:
-    """โมเดลจาก IDE: classify_points(จุดของมือ) คืนผลแบบ classifier_runtime.py"""
+    """โมเดลจาก IDE: classify_points(จุดของมือ หน้า หรือคน) คืนผลแบบ classifier_runtime.py"""
 
     def __init__(self, model, labels=None):
         self.model = load(model) if isinstance(model, str) else model
-        # ลำดับ label ของโค้ดที่ generator สร้างเรียงแบบเดียวกับตอนเทรน ใช้ชื่อจากโค้ดถ้ามี
-        if labels and len(labels) == len(self.model['labels']):
-            self.model = dict(self.model, labels=list(labels))
+        # ชื่อ class มาจาก label ในโมเดลเสมอ เหมือนในซิมและหน้าต่างลองโมเดลของ IDE
+        # label ในโค้ด (labels) คือ label ของโปรเจคตอนนี้ ซึ่งต่างจากในโมเดลถ้าเพิ่ม ลบ หรือเปลี่ยนชื่อหลังเทรน
+        # ถ้าใช้ชื่อจากโค้ด เลข class จะชี้ผิดชื่อเมื่อลำดับเปลี่ยน จึงแค่เตือนให้เทรนใหม่
+        if labels and list(labels) != list(self.model['labels']):
+            print('[landmark] the labels changed since this model was trained: train it again (model: %s, code: %s)'
+                  % (', '.join(self.model['labels']), ', '.join(str(x) for x in labels)))
         feature = self.model.get('feature') or {}
         self.feature = feature.get('type', 'hand21')
         self.landmark = feature.get('landmark', 'hand')

@@ -285,7 +285,7 @@ test('designer landmark models: MediaPipe points in, the same prediction as the 
   const r = vision.classify()
   const want = fx.cases[0].expected.svc
   assert.equal(r.class_id, want.class_id)
-  assert.equal(r.label, ['FIST', 'OPEN', 'POINT'][want.class_id], 'labels from the generated code, like the board runtime')
+  assert.equal(r.label, want.label, "the model's own labels, like the board runtime, even when the code's list differs")
   assert.ok(Math.abs(r.probability - want.probability) < 1e-12)
 
   hands = []

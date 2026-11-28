@@ -5,7 +5,7 @@
  *
  *   -> {type:'init', id, task:'hand' | 'face', base?, model?}   <- {type:'ready', id, ms}
  *   -> {type:'detect', id, image: ImageBitmap | Blob}           <- {type:'result', id, w, h, objects:[{points:[[x,y,z]...], label, score}], ms}
- *   มือได้ 21 จุดต่อมือ (label เป็นมือซ้ายหรือขวา) หน้าได้ 478 จุดต่อหน้า (MediaPipe ไม่มีคะแนนต่อหน้า จึงเป็น 1)
+ *   มือได้ 21 จุด (มือเดียว label เป็นมือซ้ายหรือขวา) หน้าได้ 478 จุดต่อหน้า (score คือขนาดหน้าเทียบกับภาพ)
  *   ทุกคำสั่งตอบ {type:'error', id, error} เมื่อพัง
  *
  * ไฟล์นี้ไม่ผ่าน bundler (คัดลอกไป dist ด้วย npm run copy) โหลด MediaPipe จาก jsDelivr แบบเดียวกับ Pyodide
@@ -13,20 +13,41 @@
  */
 const VERSION = '1.2.3'
 const DEFAULT_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}`
+
+// ระบุเวอร์ชันของโมเดล ไม่ใช้ latest ซึ่ง Google เปลี่ยนได้ทุกเมื่อ แล้วจุดในซิมจะไม่ตรงกับตอนเทรน
+// (ตรวจ 2026-11-28: เวอร์ชัน 1 คือไฟล์เดียวกับ latest, md5 ตรงกัน)
 const MODELS = {
-  hand: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task',
-  face: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task',
+  hand: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+  face: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
 }
 
-// ค่าตั้งของแต่ละ task (MediaPipe ใช้ชื่อ class ต่างกัน)
+// สัดส่วนพื้นที่กรอบของจุดทั้งหมดต่อภาพ
+function boxShare(points, w, h) {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (const [x, y] of points) {
+    x0 = Math.min(x0, x)
+    y0 = Math.min(y0, y)
+    x1 = Math.max(x1, x)
+    y1 = Math.max(y1, y)
+  }
+
+  return points.length ? ((x1 - x0) * (y1 - y0)) / (w * h) : 0
+}
+
+// ค่าตั้งของแต่ละ task (MediaPipe ใช้ชื่อ class ต่างกัน) เลือกมือหรือหน้าแบบเดียวกับ classifier_runtime.py บนบอร์ด
 const TASKS = {
+  // บนบอร์ด nn.HandLandmarks.detect(conf_th=0.7, conf_th2=0.8): 0.7 คือคะแนนหาฝ่ามือ 0.8 คือคะแนนว่ามีมือจริงของโมเดลจุด
+  // แล้วใช้มือที่คะแนนหาฝ่ามือสูงสุด ซึ่งคือมือเดียวที่ MediaPipe คืนเมื่อ numHands เป็น 1
   hand: {
     create: (mod, fileset, model) => mod.HandLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: model, delegate: 'CPU' },
       runningMode: 'IMAGE',
-      numHands: 2,
-      minHandDetectionConfidence: 0.5,
-      minHandPresenceConfidence: 0.5,
+      numHands: 1,
+      minHandDetectionConfidence: 0.7,
+      minHandPresenceConfidence: 0.8,
     }),
     objects: (result, w, h) => (result.landmarks || []).map((pts, i) => {
       const hand = (result.handedness && result.handedness[i] && result.handedness[i][0]) || {}
@@ -34,15 +55,23 @@ const TASKS = {
       return { points: toPixels(pts, w, h), label: hand.categoryName || '', score: hand.score || 0 }
     }),
   },
+
+  // บนบอร์ดเรียงหน้าจากใหญ่ไปเล็ก (sort=1) แล้วใช้หน้าแรกที่หาจุดได้ จึงให้ score เป็นขนาดหน้าเทียบกับภาพ
+  // bestObject จะเลือกหน้าที่ใหญ่ที่สุดเหมือนกัน
   face: {
     create: (mod, fileset, model) => mod.FaceLandmarker.createFromOptions(fileset, {
       baseOptions: { modelAssetPath: model, delegate: 'CPU' },
       runningMode: 'IMAGE',
-      numFaces: 1,
+      numFaces: 4,
+      minFaceDetectionConfidence: 0.5,
       outputFaceBlendshapes: false,
       outputFacialTransformationMatrixes: false,
     }),
-    objects: (result, w, h) => (result.faceLandmarks || []).map(pts => ({ points: toPixels(pts, w, h), label: 'face', score: 1 })),
+    objects: (result, w, h) => (result.faceLandmarks || []).map(pts => {
+      const points = toPixels(pts, w, h)
+
+      return { points, label: 'face', score: boxShare(points, w, h) }
+    }),
   },
 }
 

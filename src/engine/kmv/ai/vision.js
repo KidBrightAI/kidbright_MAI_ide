@@ -193,7 +193,9 @@ export class VisionRuntime {
     let result = NO_LANDMARKS
     if (found) {
       const r = predictFeatures(this.landmarkModel, computeFeatures(this.spec.featureType, found.points))
-      result = { class_id: r.class_id, label: this.labels[r.class_id] ?? r.label, probability: r.probability }
+
+      // ชื่อจาก label ในโมเดล เหมือนบนบอร์ด: label ของโปรเจคอาจเปลี่ยนหลังเทรน แต่เลข class ยังชี้ label ตอนเทรน
+      result = { class_id: r.class_id, label: r.label, probability: r.probability }
     }
     this.latest = { frameId: frame.id, landmarkResult: result }
     this.classified = null

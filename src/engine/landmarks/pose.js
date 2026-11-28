@@ -61,14 +61,15 @@ export class PoseDetector extends WorkerClient {
   // ไฟล์โมเดลราว 12 MB โหลดครั้งเดียว
   init() {
     if (this.ready) return this.ready
-    this.ready = this.loadModel()
+    const ready = this.loadModel()
       .then(bytes => this._request({ type: 'load', model: bytes }, [bytes]))
       .catch(e => {
-        this.ready = null
+        if (this.ready === ready) this.ready = null
         throw e
       })
+    this.ready = ready
 
-    return this.ready
+    return ready
   }
 
   async detect(image) {
