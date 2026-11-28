@@ -6,7 +6,7 @@ import { cameraSource } from '../camera.js'
 import { classifyResult, decodeSlimYoloV2, decodeYolo11, toImageSpace } from './decode.js'
 import { predict as predictFeatures } from '../../classifiers/index.js'
 import { bestObject } from '../../landmarks/detector.js'
-import { createDetector } from '../../landmarks/detectors.js'
+import { sharedDetector } from '../../landmarks/detectors.js'
 import { computeFeatures } from '../../landmarks/features.js'
 
 export const WORKER_URL = '/src/static/KMV/kmv-vision-worker.js'
@@ -82,7 +82,9 @@ async function frameImage(frame) {
 export class VisionRuntime {
   constructor({ camera, modelSource, createWorker, createLandmarkDetector, frameToImage, log } = {}) {
     this.camera = camera
-    this.createLandmarkDetector = createLandmarkDetector || (kind => createDetector(kind))
+
+    // ตัวหา landmark ตัวเดียวกับหน้า Capture และ Train: ถ้าโหลดโมเดลที่นั่นแล้ว ซิมใช้ต่อได้เลย
+    this.createLandmarkDetector = createLandmarkDetector || (kind => sharedDetector(kind))
     this.landmarks = null
     this.landmarksKind = null
     this.landmarkModel = null
@@ -173,8 +175,9 @@ export class VisionRuntime {
     markChecked()
     const feature = this.landmarkModel.feature || { type: 'hand21', landmark: 'hand' }
     this.spec = { task: 'classify', pipeline: 'landmark', landmark: feature.landmark || 'hand', featureType: feature.type }
+
+    // ไม่ปิดตัวเดิมเมื่อเปลี่ยนชนิด เพราะหน้าอื่นอาจใช้อยู่ (แต่ละชนิดมีตัวเดียวทั้งหน้าเว็บ)
     if (!this.landmarks || this.landmarksKind !== this.spec.landmark) {
-      if (this.landmarks && this.landmarks.dispose) this.landmarks.dispose()
       this.landmarks = this.createLandmarkDetector(this.spec.landmark)
       this.landmarksKind = this.spec.landmark
     }
