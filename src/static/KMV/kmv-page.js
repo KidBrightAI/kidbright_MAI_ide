@@ -150,7 +150,7 @@
     return true
   }
 
-  // ค่าพิเศษผ่าน SetPinState("ชื่อ:ค่า") แบบที่หน้าเดิมส่ง ข้อความบนจอไปทางนี้ทางเดียวและแสดงผลได้จริง
+  // ค่าขา และค่าพิเศษแบบ "ชื่อ:ค่า" ที่หน้าเดิมส่งคู่กับเมธอดเฉพาะของแต่ละค่า (SetDisplayColor, DrawText, ...)
   function setPinState(ctx, name, value) {
     return unitySend(ctx, COMM, 'SetPinState', name + ':' + value)
   }
@@ -256,10 +256,13 @@
     setPinState(ctx, 'DISPLAY_COLOR', idx)
   }
 
-  // build เดิมไม่มีเมธอดรับข้อความ จึงส่งทาง SetPinState แบบที่หน้าเดิมทำ
+  // build เดิมวาดข้อความเมื่อเรียก DrawText เท่านั้น ส่ง SetPinState("DRAW_TEXT:...") อย่างเดียวจอไม่ขึ้นข้อความ
+  // (ทดสอบกับ build 2026-11-22: "0" ลบข้อความ, ข้อความอยู่ต่อเมื่อเปลี่ยนสีพื้น)
+  // พิกัดส่งตามที่โปรแกรมให้มาเหมือนหน้าเดิม แต่ build นี้ใช้ตาราง 120 × 120 ที่จุดกำเนิดอยู่มุมล่างซ้าย
   function setDrawText(ctx, value) {
     if (ctx.page.v0.text === value) return
     ctx.page.v0.text = value
+    unitySend(ctx, COMM, 'DrawText', value)
     setPinState(ctx, 'DRAW_TEXT', value)
   }
 

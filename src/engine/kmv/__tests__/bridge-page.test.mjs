@@ -148,6 +148,9 @@ test('v0: display frames become colour, camera and text calls only when they cha
   const text = s.unityCalls.find(c => c[1] === 'SetPinState' && c[2].startsWith('DRAW_TEXT:'))
   assert.equal(text[2], `DRAW_TEXT:1,hello, world,30,40,${s.sandbox.KMV_PAGE_UTILS.nearestPaletteIndex('#0000ff')},2`)
 
+  // the scene draws text only on DrawText: SetPinState("DRAW_TEXT:...") alone leaves the screen without it
+  assert.deepEqual(calls(s.unityCalls, 'DrawText'), [['[ComunicationIDE]', 'DrawText', text[2].slice('DRAW_TEXT:'.length)]])
+
   // the same frame again is free
   s.unityCalls.length = 0
   s.clock.advance(100)
@@ -164,6 +167,7 @@ test('v0: display frames become colour, camera and text calls only when they cha
   assert.deepEqual(calls(s.unityCalls, 'EnableWebcam'), [['[ComunicationIDE]', 'EnableWebcam', '1']])
   assert.deepEqual(s.unityCalls.filter(c => c[0] !== '[ComunicationIDE]'), [], 'only [ComunicationIDE] exists in the KMV scene')
   assert.ok(s.unityCalls.some(c => c[2] === 'DRAW_TEXT:0'))
+  assert.deepEqual(calls(s.unityCalls, 'DrawText'), [['[ComunicationIDE]', 'DrawText', '0']], 'DrawText("0") takes the text off the screen')
   assert.ok(!s.unityCalls.some(c => c[2] === true || c[2] === false), 'booleans make Unity SendMessage throw')
 })
 
@@ -202,6 +206,7 @@ test('v0: stop by user resets display and camera, program end resets only the di
   s.frame()
   assert.ok(s.unityCalls.some(c => c[1] === 'EnableWebcam' && c[2] === '0'))
   assert.ok(s.unityCalls.some(c => c[2] === 'DRAW_TEXT:0'))
+  assert.ok(s.unityCalls.some(c => c[1] === 'DrawText' && c[2] === '0'))
   assert.ok(!s.unityCalls.some(c => c[1] === 'CameraClose' || c[1] === 'SetCameraResolution'))
   assert.ok(!s.unityCalls.some(c => typeof c[2] === 'string' && c[2].startsWith('IO2')))
 
