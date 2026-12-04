@@ -5,14 +5,11 @@ python.pythonGenerator.forBlock['display_camera'] = function (block, generator) 
   // Ensure cam and disp exist
   if (!generator.definitions_['init_display']) generator.definitions_['init_display'] = 'disp = display.Display()'
 
-  // Use cam directly or init default
-  var cam_init = generator.definitions_['init_camera'] ? '' : 'cam = camera.Camera(640, 480)\n'
-
   if (!generator.definitions_['init_camera']) {
     generator.definitions_['init_camera'] = 'cam = camera.Camera(640, 480)'
   }
 
-  return "try:\n  import js\n  if hasattr(js, 'writePinToKMV'):\n    js.writePinToKMV('DISPLAY_CAMERA', '1')\nexcept Exception:\n  pass\ndisp.show(cam.read())\n"
+  return 'disp.show(cam.read())\n'
 }
 
 var COLOUR_PALETTE_70 = [

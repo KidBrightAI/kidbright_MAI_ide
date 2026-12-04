@@ -3,7 +3,9 @@ import { ref } from 'vue'
 
 // 1. State & Cache เก็บค่า Pin และ Switch ล่าสุด
 const pinStates = {}
+const lastSentPinValues = {}
 const switchStates = { S1: false, S2: false }
+let lastHighlightTime = 0
 
 // Callbacks สำหรับส่งค่าไปยัง UI Component
 let currentPinCallback = null
@@ -31,10 +33,19 @@ export function registerHighlightCallback(callback) {
 }
 
 export function highlightBlockInIDE(blockId) {
-  currentBlockId.value = blockId || null
+  const nextId = blockId || null
+  if (nextId !== null) {
+    if (currentBlockId.value === nextId) return
+    const now = Date.now()
+    if (now - lastHighlightTime < 80) return
+    lastHighlightTime = now
+  } else {
+    lastHighlightTime = 0
+  }
+  currentBlockId.value = nextId
   if (currentHighlightCallback) {
     try {
-      currentHighlightCallback(blockId || null)
+      currentHighlightCallback(nextId)
     } catch (e) {
       console.warn("[Simulator] highlight callback error:", e)
     }
@@ -148,6 +159,7 @@ export function startSimulator(mode = SIM_STATE.RUNNING) {
   if (typeof window !== 'undefined') {
     window._kmv_sim_running = true
   }
+  Object.keys(lastSentPinValues).forEach(k => delete lastSentPinValues[k])
   simState.value = mode
 }
 
@@ -189,10 +201,7 @@ export function stopSimulatorPython() {
   simState.value = SIM_STATE.IDLE
   highlightBlockInIDE(null)
   buzzerSynth.stopTone()
-  writePinToKMV('DISPLAY_CAMERA', '0')
   writePinToKMV('DRAW_TEXT', '0')
-  writePinToKMV('CAMERA_RESOLUTION', '0')
-  writePinToKMV('CAMERA_CLOSE', '0')
   if (stepResolver) {
     const resolve = stepResolver
     stepResolver = null
@@ -208,8 +217,6 @@ export function onSimulatorFinish() {
   simState.value = SIM_STATE.IDLE
   highlightBlockInIDE(null)
   buzzerSynth.stopTone()
-  writePinToKMV('DISPLAY_CAMERA', '0')
-  writePinToKMV('DRAW_TEXT', '0')
   if (stepResolver) {
     const resolve = stepResolver
     stepResolver = null
@@ -308,12 +315,12 @@ export function _kmv_step_hook(blockId) {
 export function CodeToSim(code) {
   if (!code) return ""
 
-  // 4.1 Fast-path: สแกนหาคำสั่งเขียน Pin ในโค้ดเริ่มต้น (เฉพาะก่อนเข้าลูปแรกหรือก่อนเจอ sleep)
+  // 4.1 Fast-path: สแกนหาคำสั่งเขียน Pin ในโค้ดเริ่มต้น (เฉพาะก่อนเข้าลูปแรก, เงื่อนไข if ของผู้ใช้, หรือก่อนเจอ sleep)
+  const unconditionalPreCode = code.split(/\b(?:while|for|if(?!\s+hasattr\(js,))\b/)[0].split(/\b(?:time\.)?sleep\b/)[0]
   try {
-    const preLoopCode = code.split(/\b(?:while|for)\b/)[0].split(/\b(?:time\.)?sleep\b/)[0]
     const regex = /writePinToKMV\(['"]([^'"]+)['"],\s*(?:String\()?['"]?([0-9]+|True|False)['"]?\)?\)/g
     let match
-    while ((match = regex.exec(preLoopCode)) !== null) {
+    while ((match = regex.exec(unconditionalPreCode)) !== null) {
       const pin = match[1]
       let val = match[2]
       if (val === 'True') val = '1'
@@ -324,22 +331,13 @@ export function CodeToSim(code) {
     console.warn("[CodeToSim] Fast-path scan warning:", e)
   }
 
-  // 4.1.1 สแกนหาการเรียกใช้ Block display camera: หากเรียกใช้ส่ง 1 หากไม่ได้เรียกใช้ส่ง 0
-  try {
-    const hasCameraBlock = /writePinToKMV\(['"]DISPLAY_CAMERA['"],\s*['"]1['"]\)|camera\.capture|cam\.read\(|maix3_display_camera|maix4_display_camera|display_camera/i.test(code)
-    writePinToKMV('DISPLAY_CAMERA', hasCameraBlock ? '1' : '0')
-  } catch (e) {
-    console.warn("[CodeToSim] Camera check warning:", e)
-  }
-
-  // 4.1.2 สแกนหาการเรียกใช้ Block draw text: หากไม่ได้เรียกใช้ให้ส่ง 0
+  // 4.1.1 สแกนหาการเรียกใช้ Block draw text: หากไม่ได้เรียกใช้ให้ส่ง 0
   try {
     const hasDrawTextBlock = /writePinToKMV\(['"]DRAW_TEXT['"]|draw_string\s*\(|display_draw_string|maix3_draw_string|maix4_draw_string/i.test(code)
     if (!hasDrawTextBlock) {
       writePinToKMV('DRAW_TEXT', '0')
     } else {
-      const preLoopCode = code.split(/\b(?:while|for)\b/)[0].split(/\b(?:time\.)?sleep\b/)[0]
-      const dtMatch = preLoopCode.match(/writePinToKMV\(['"]DRAW_TEXT['"],\s*['"]([^'"]+)['"]\)/i)
+      const dtMatch = unconditionalPreCode.match(/writePinToKMV\(['"]DRAW_TEXT['"],\s*['"]([^'%]+)['"]\)/i)
       if (dtMatch && dtMatch[1]) {
         writePinToKMV('DRAW_TEXT', dtMatch[1])
       }
@@ -348,52 +346,13 @@ export function CodeToSim(code) {
     console.warn("[CodeToSim] Draw text check warning:", e)
   }
 
-  // 4.1.3 สแกนหาการเรียกใช้ Block set camera resolution: หากไม่ได้เรียกใช้ให้ส่ง 0
-  try {
-    const hasCamResBlock = /writePinToKMV\(['"]CAMERA_RESOLUTION['"]|camera\.config\s*\(\s*size\s*=|maix3_camera_resolution|maix4_camera_resolution|camera_resolution/i.test(code)
-    if (!hasCamResBlock) {
-      writePinToKMV('CAMERA_RESOLUTION', '0')
-    } else {
-      const preLoopCode = code.split(/\b(?:while|for)\b/)[0].split(/\b(?:time\.)?sleep\b/)[0]
-      const crMatch = preLoopCode.match(/writePinToKMV\(['"]CAMERA_RESOLUTION['"],\s*['"]([^'"]+)['"]\)/i)
-      if (crMatch && crMatch[1] && !crMatch[1].includes('%')) {
-        writePinToKMV('CAMERA_RESOLUTION', crMatch[1])
-      } else {
-        const sizeMatch = preLoopCode.match(/(?:camera\.config\s*\(\s*size\s*=\s*\(\s*(?:int\()?\s*(\d+)\s*\)?\s*,\s*(?:int\()?\s*(\d+)\s*\)?\s*\)|cam\s*=\s*camera\.Camera\s*\(\s*(?:int\()?\s*(\d+)\s*\)?\s*,\s*(?:int\()?\s*(\d+)\s*\)?)/i)
-        if (sizeMatch) {
-          const w = sizeMatch[1] || sizeMatch[3]
-          const h = sizeMatch[2] || sizeMatch[4]
-          writePinToKMV('CAMERA_RESOLUTION', `1,${w},${h}`)
-        }
-      }
-    }
-  } catch (e) {
-    console.warn("[CodeToSim] Camera resolution check warning:", e)
-  }
-
-  // 4.1.4 สแกนหาการเรียกใช้ Block camera close: หากไม่ได้เรียกใช้ให้ส่ง 0
-  try {
-    const hasCamCloseBlock = /writePinToKMV\(['"]CAMERA_CLOSE['"],\s*['"]1['"]\)|camera\.close\s*\(|cam\.close\s*\(|maix3_camera_close|maix4_camera_close|camera_close/i.test(code)
-    if (!hasCamCloseBlock) {
-      writePinToKMV('CAMERA_CLOSE', '0')
-    } else {
-      const preLoopCode = code.split(/\b(?:while|for)\b/)[0].split(/\b(?:time\.)?sleep\b/)[0]
-      if (/writePinToKMV\(['"]CAMERA_CLOSE['"],\s*['"]1['"]\)|camera\.close\s*\(|cam\.close\s*\(/i.test(preLoopCode)) {
-        writePinToKMV('CAMERA_CLOSE', '1')
-        writePinToKMV('DISPLAY_CAMERA', '0')
-      }
-    }
-  } catch (e) {
-    console.warn("[CodeToSim] Camera close check warning:", e)
-  }
-
   // 4.2 แปลง sleep() และ time.sleep() ให้เป็น await _kmv_sleep() เพื่อหยุดได้ทันทีเมื่อกดยกเลิก
   let asyncCode = code
     .replace(/\bfrom\s+time\s+import\s+sleep\b/g, "# from time import sleep")
     .replace(/\btime\.sleep\s*\(/g, "await _kmv_sleep(")
     .replace(/(^|[^\w.])sleep\s*\(/g, "$1await _kmv_sleep(")
 
-  // 4.3 ป้องกันลูป while ค้าง และรองรับการสั่งหยุดผ่าน window._kmv_sim_running พร้อม yield ให้เบราว์เซอร์
+  // 4.3 ป้องกันลูป while ค้าง และรองรับการสั่งหยุดผ่าน window._kmv_sim_running พร้อม yield ให้เบราว์เซอร์และ Unity WebGL
   asyncCode = asyncCode.replace(
     /(^[ \t]*)while\s+([^:\n]+)\s*:/gm,
     (match, indent, cond) => {
@@ -402,15 +361,15 @@ export function CodeToSim(code) {
       if (trimmed !== 'True' && trimmed !== '1' && !trimmed.includes('_kmv_sim_running')) {
         condCode += ` and (${trimmed})`
       }
-      return `${indent}while ${condCode}:\n${indent}  await asyncio.sleep(0.005)`
+      return `${indent}while ${condCode}:\n${indent}  await asyncio.sleep(0.033)`
     }
   )
 
-  // 4.4 ป้องกันลูป for ค้าง และรองรับการสั่งหยุดผ่าน window._kmv_sim_running พร้อม yield ให้เบราว์เซอร์
+  // 4.4 ป้องกันลูป for ค้าง และรองรับการสั่งหยุดผ่าน window._kmv_sim_running พร้อม yield ให้เบราว์เซอร์และ Unity WebGL
   asyncCode = asyncCode.replace(
     /(^[ \t]*)for\s+([^:\n]+)\s*:/gm,
     (match, indent, loopExpr) => {
-      return `${indent}for ${loopExpr}:\n${indent}  if not getattr(sys.modules.get('js', None), '_kmv_sim_running', True): break\n${indent}  await asyncio.sleep(0.005)`
+      return `${indent}for ${loopExpr}:\n${indent}  if not getattr(sys.modules.get('js', None), '_kmv_sim_running', True): break\n${indent}  await asyncio.sleep(0.033)`
     }
   )
 
@@ -594,34 +553,57 @@ if 'maix' not in sys.modules:
 
     class _MockCamera:
         def __init__(self, *args, **kwargs):
+            has_explicit_size = len(args) >= 2 or ('width' in kwargs and 'height' in kwargs)
             self.w = int(args[0]) if len(args) > 0 else int(kwargs.get('width', 240))
             self.h = int(args[1]) if len(args) > 1 else int(kwargs.get('height', 240))
+            self._explicit_size = has_explicit_size
+            if has_explicit_size:
+                try:
+                    import js
+                    if hasattr(js, 'setIdeWebcamResolution'):
+                        js.setIdeWebcamResolution(self.w, self.h)
+                except Exception:
+                    pass
         def capture(self, *args, **kwargs):
             try:
                 import js
-                if hasattr(js, 'writePinToKMV'):
-                    js.writePinToKMV('DISPLAY_CAMERA', '1')
-                    js.writePinToKMV('CAMERA_CLOSE', '0')
+                if hasattr(js, 'isIdeBackgroundWebcamActive') and not js.isIdeBackgroundWebcamActive():
+                    if hasattr(js, 'startIdeBackgroundWebcam'):
+                        js.startIdeBackgroundWebcam(self.w if self._explicit_size else None, self.h if self._explicit_size else None)
             except Exception:
                 pass
             return _MockImage(size=(self.w, self.h))
         def read(self, *args, **kwargs):
+            return self.capture(*args, **kwargs)
+        def width(self, *args, **kwargs):
+            if self._explicit_size:
+                return self.w
             try:
                 import js
-                if hasattr(js, 'writePinToKMV'):
-                    js.writePinToKMV('DISPLAY_CAMERA', '1')
-                    js.writePinToKMV('CAMERA_CLOSE', '0')
+                if hasattr(js, 'getIdeWebcamDimensions'):
+                    dims = js.getIdeWebcamDimensions()
+                    if dims and getattr(dims, 'width', 0) > 0:
+                        return int(dims.width)
             except Exception:
                 pass
-            return _MockImage(size=(self.w, self.h))
-        def width(self, *args, **kwargs): return self.w
-        def height(self, *args, **kwargs): return self.h
+            return self.w
+        def height(self, *args, **kwargs):
+            if self._explicit_size:
+                return self.h
+            try:
+                import js
+                if hasattr(js, 'getIdeWebcamDimensions'):
+                    dims = js.getIdeWebcamDimensions()
+                    if dims and getattr(dims, 'height', 0) > 0:
+                        return int(dims.height)
+            except Exception:
+                pass
+            return self.h
         def close(self, *args, **kwargs):
             try:
                 import js
-                if hasattr(js, 'writePinToKMV'):
-                    js.writePinToKMV('CAMERA_CLOSE', '1')
-                    js.writePinToKMV('DISPLAY_CAMERA', '0')
+                if hasattr(js, 'stopIdeBackgroundWebcam'):
+                    js.stopIdeBackgroundWebcam()
             except Exception:
                 pass
         def config(self, *args, **kwargs):
@@ -630,9 +612,10 @@ if 'maix' not in sys.modules:
                 if isinstance(size, (tuple, list)) and len(size) >= 2:
                     self.w = int(size[0])
                     self.h = int(size[1])
+                    self._explicit_size = True
                     import js
-                    if hasattr(js, 'writePinToKMV'):
-                        js.writePinToKMV('CAMERA_RESOLUTION', f"1,{self.w},{self.h}")
+                    if hasattr(js, 'setIdeWebcamResolution'):
+                        js.setIdeWebcamResolution(self.w, self.h)
             except Exception:
                 pass
         def __getattr__(self, name): return lambda *args, **kwargs: None
@@ -640,7 +623,6 @@ if 'maix' not in sys.modules:
         def camera(self): return self
 
     _MockCamera.Camera = _MockCamera
-    _MockCamera.camera = _MockCamera
 
     class _MockDisplay:
         def __init__(self, *args, **kwargs):
@@ -1035,6 +1017,7 @@ async def _kmv_runner_wrapper():
 // 5. ฟังก์ชันลงทะเบียน Callback และ Flush ค่าล่าสุดใน Cache
 export const registerPinCallback = callback => {
   currentPinCallback = callback
+  Object.keys(lastSentPinValues).forEach(k => delete lastSentPinValues[k])
 
   // พ่นค่าสถานะล่าสุดทั้งหมดที่มีใน Cache ให้ Vue ทันทีที่เปิดหน้าจอ
   Object.keys(pinStates).forEach(pin => {
@@ -1100,19 +1083,9 @@ const PIN_MAP = {
   'D6': ['D6', '33'],
   '33': ['D6', '33'],
 
-  // Camera state
-  'DISPLAY_CAMERA': ['DISPLAY_CAMERA', 'CAMERA'],
-  'CAMERA': ['DISPLAY_CAMERA', 'CAMERA'],
-
   // Draw text state
   'DRAW_TEXT': ['DRAW_TEXT', 'DISPLAY_DRAW_TEXT'],
   'DISPLAY_DRAW_TEXT': ['DRAW_TEXT', 'DISPLAY_DRAW_TEXT'],
-
-  // Camera resolution & close states
-  'CAMERA_RESOLUTION': ['CAMERA_RESOLUTION', 'SET_CAMERA_RESOLUTION'],
-  'SET_CAMERA_RESOLUTION': ['CAMERA_RESOLUTION', 'SET_CAMERA_RESOLUTION'],
-  'CAMERA_CLOSE': ['CAMERA_CLOSE', 'CLOSE_CAMERA'],
-  'CLOSE_CAMERA': ['CAMERA_CLOSE', 'CLOSE_CAMERA'],
 }
 
 // 6. ฟังก์ชันอ่านและเขียนค่า Pin / Switch สำหรับติดต่อกับ Simulator
@@ -1134,6 +1107,12 @@ export const writePinToKMV = (pin, val) => {
     strVal = String(val).trim()
   }
 
+  // กรองค่าซ้ำ: หากพินนี้ส่งค่าเดิมไปยัง KMV ไปแล้ว ไม่ต้องยิง SendMessage ซ้ำในลูป forever
+  if (lastSentPinValues[upperPin] === strVal) {
+    return
+  }
+  lastSentPinValues[upperPin] = strVal
+
   console.log(`[Bridge Received] Pin: ${strPin}, Val: ${strVal}`)
   pinStates[strPin] = strVal
   pinStates[upperPin] = strVal
@@ -1146,6 +1125,7 @@ export const writePinToKMV = (pin, val) => {
       pinStates[alias] = strVal
       pinStates[alias.toUpperCase()] = strVal
       pinStates[alias.toLowerCase()] = strVal
+      lastSentPinValues[alias.toUpperCase()] = strVal
     })
   }
 

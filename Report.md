@@ -420,3 +420,52 @@
        - `gameInstance.SendMessage("GameManager", "SetDrawText", String(value))`
        - `gameInstance.SendMessage("GameManager", "DrawText", String(value))`
      - เพิ่มฟังก์ชัน `window.setDrawText(statusOrVal, text, x, y, color, scale)` รองรับทั้งการเรียกแบบพารามิเตอร์แยก หรือส่งสตริงรวม
+
+
+### 4.13 การเปิดกล้อง Webcam ฝั่ง IDE และส่งภาพไปแสดงผลบน KMV ผ่าน WebGL `.jslib` (Direct GPU Texture Upload)
+* **แนวคิดและสถาปัตยกรรม (One-Way IDE Webcam → KMV Display)**:
+  - เปลี่ยนรูปแบบการทำงานของกล้องให้ **ฝั่ง IDE เป็นผู้เปิดและควบคุมกล้อง Webcam** แล้วส่งภาพทางเดียวไปแสดงผลบนหน้าจอบอร์ด 3D ใน KMV เท่านั้น โดย**ไม่ส่งข้อมูลกล้องหรือภาพกลับจาก KMV มายัง IDE**
+  - เลือกใช้ **วิธีที่ 3 (Direct WebGL GPU Texture Upload ผ่าน Unity `.jslib`)** เพื่อให้ได้เฟรมเรตลื่นไหล (30–60 FPS) ใช้ CPU ต่ำ และไม่มีภาระจากการแปลง Base64
+  - แผนผังการส่งข้อมูลภาพ:
+    `Blockly (display camera)` → `IDE (index.vue: getUserMedia)` → `MediaStream` → `SimulatorController.vue` → `index.html (<video id="ide-webcam-video">)` → `Unity .jslib (GLctx.texSubImage2D)` → `KMV_IDEWebcamDisplay.cs (Texture2D บนจอบอร์ด 3D)`
+
+* **รายละเอียดการปรับปรุงในแต่ละส่วน**:
+  1. **นำการส่งสัญญาณสถานะกล้องแบบเดิมไปฝั่ง KMV ออก**:
+     - ลบการส่งพิน `DISPLAY_CAMERA`, `CAMERA_RESOLUTION`, `CAMERA_CLOSE` และคำสั่ง `SendMessage` กล้องเดิมออกจาก:
+       - `boards/kidbright-mai/blocks/generators_basic.js`, `generators_camera.js`, `generators_maix_v4.js`
+       - `boards/kidbright-mai-plus/blocks/generators_basic.js`, `generators_camera.js`
+       - `src/store/simulator.js` (คงคลาส `_MockCamera` ไว้เพื่อให้โค้ด Python รันใน Pyodide ได้โดยไม่เกิด Error)
+       - `src/components/SimulatorController.vue` และ `src/static/KMV/index.html`
+  2. **ฝั่ง IDE (`src/pages/index.vue`)**:
+     - **การตรวจจับบล็อกกล้อง (`hasDisplayCameraBlock`)**: ตรวจจับบล็อก `maix3_display_camera`, `display_camera`, `maix4_display_camera` รวมถึงการต่อบล็อกแยก `display.show(camera.capture())` และ `disp.show(cam.read())` ครอบคลุมทั้งบอร์ด **KidBright Micro AI** และ **KidBright Micro AI Plus**
+     - **การจัดการ Lifecycle กล้องเบื้องหลัง (`startBackgroundWebcam`, `stopBackgroundWebcam`, `syncBackgroundWebcam`)**:
+       - เมื่อมีบล็อกกล้องและผู้ใช้กดเปิด KMV (`openSimulator`) หรือกด Run ใน KMV (`runBlocklyFromSim`) จะเปิดกล้องผ่าน `navigator.mediaDevices.getUserMedia({ video: true, audio: false })` และส่ง `MediaStream` ไปยัง `simulator.value.setWebcamStream(stream)` (หากเปิดอยู่แล้วจะใช้สตรีมเดิม ไม่ขอสิทธิ์ซ้ำ)
+       - เมื่อกด Stop (`stopBlocklyFromSim`), ปิดหน้าต่าง KMV (`closeSimulator`), ลบบล็อกกล้องออก หรือออกจากหน้า IDE (`onBeforeUnmount`) จะสั่ง `track.stop()` ปิดกล้องคืนระบบทันที
+     - **หน้าต่างพรีวิว `IDE Webcam` (Floating PiP)**:
+       - กำหนดค่าเริ่มต้น (Default) เป็น**ซ่อนพรีวิวไว้** (`showWebcamPreview = false`) โดยคง `<video ref="bgWebcamVideo">` ให้ทำงานเบื้องหลังตลอดเวลา
+       - เพิ่มปุ่ม **`📷 Webcam`** บนแถบหัวหน้าต่าง KMV เพื่อกดแสดง/ซ่อนหน้าต่างพรีวิวได้ตามต้องการ
+       - รองรับการลากย้ายตำแหน่งหน้าต่าง, แสดงความละเอียดภาพสด, ปุ่มกลับด้านซ้าย-ขวา (`↔` เฉพาะพรีวิวฝั่ง IDE) และปุ่มย่อซ่อน (`—`)
+  3. **ตัวกลาง Vue ↔ Iframe (`src/components/SimulatorController.vue`)**:
+     - เพิ่มเมธอด `setWebcamStream(stream)` เพื่อส่งต่อ `MediaStream` เข้าสู่ `iframeWin.setIDEWebcamStream(stream)`
+     - เพิ่มการซิงค์ `window.ideBackgroundWebcamStream` อัตโนมัติใน `onIframeLoaded()` กรณีกล้องฝั่ง IDE เปิดพร้อมก่อน Iframe โหลดเสร็จ
+  4. **ฝั่ง KMV Iframe Bridge (`src/static/KMV/index.html`)**:
+     - เพิ่ม `<video id="ide-webcam-video" autoplay playsinline muted ...>` ภายใน Document เดียวกับ WebGL Canvas เพื่อให้ WebGL อ่านเฟรมได้โดยตรง
+     - เปิดฟังก์ชัน JavaScript บน `window` สำหรับให้ Unity `.jslib` เรียกใช้งาน:
+       - `window.setIDEWebcamStream(stream)` — ผูก/ถอด `MediaStream` จาก IDE (ใช้กล้องตัวเดียวกับ IDE ไม่เปิดกล้องซ้ำ)
+       - `window.getIDEWebcamVideo()` — คืน `<video>` ที่พร้อมใช้งาน (พร้อมระบบ Auto-sync จาก `window.parent.ideBackgroundWebcamStream`)
+       - `window.isIDEWebcamReady()` — คืนค่า `1` เมื่อพร้อมใช้งาน, `0` เมื่อปิดอยู่
+       - `window.getIDEWebcamWidth()` / `window.getIDEWebcamHeight()` — คืนขนาดความกว้าง-สูงของวิดีโอ
+       - `window.getIDEWebcamFrameSource(destWidth, destHeight)` — คืน `<video>` โดยตรงแบบ Zero-copy เมื่อขนาดตรงกับ `Texture2D` (และปรับขนาดผ่าน Offscreen `<canvas>` ให้อัตโนมัติหากขนาดต่างกัน)
+  5. **ฝั่ง Unity WebGL (`IDEWebcamBridge.jslib` และ `KMV_IDEWebcamDisplay.cs`)**:
+     - **`Assets/Plugins/WebGL/IDEWebcamBridge.jslib`**: เชื่อมฟังก์ชัน `IDEWebcam_IsReady`, `IDEWebcam_GetWidth`, `IDEWebcam_GetHeight` และ `IDEWebcam_UpdateTexture(textureId, destWidth, destHeight)` โดยใช้ `GLctx.bindTexture(GLctx.TEXTURE_2D, GL.textures[textureId])` + `GLctx.texSubImage2D(...)` พร้อม `GLctx.pixelStorei(GLctx.UNPACK_FLIP_Y_WEBGL, true/false)` เพื่อรองรับ WebGL2 Immutable Texture (`texStorage2D`) ของ Unity 2022.3
+     - **`KMV_IDEWebcamDisplay.cs`**:
+       - ตรวจสอบเงื่อนไข `gameManager.state.runProgram` และ `IDEWebcam_IsReady() == 1`
+       - หาก `gameManager.state.runProgram == false` หรือกล้องยังไม่พร้อม จะสั่งปิด `targetRenderer.enabled = false` และคืนค่า Texture เดิมเสมอ
+       - เมื่อกดรันโปรแกรมและกล้องพร้อม จะสร้าง/ปรับขนาด `Texture2D` ให้ตรงกับวิดีโอ, กำหนด `targetRenderer.material.mainTexture = _camTex` พร้อม `material.color = Color.white`, เปิด `targetRenderer.enabled = true` และอัปเดตเฟรมลง GPU ทุกเฟรมใน `Update()`
+
+* **วิธีต่อ Block เพื่อเปิดกล้องจาก IDE ไปแสดงที่ KMV**:
+  - **รูปแบบมาตรฐาน (หมวด Basic)** รองรับทั้งบอร์ด KidBright Micro AI และ KidBright Micro AI Plus:
+    - วางบล็อก `[ forever ]` ครอบบล็อก `[ display camera ]` (หรือวาง `[ display camera ]` เดี่ยวๆ)
+  - **รูปแบบแยกบล็อก (หมวด Display + Camera)**:
+    - วางบล็อก `[ forever ]` ครอบ `[ display show ( [ camera capture ] ) ]`
+  - จากนั้นกดปุ่ม **KMV** บนแถบเมนู IDE (อนุญาตสิทธิ์กล้องหากใช้ครั้งแรก) แล้วกดปุ่ม **Run** ภายในหน้าต่าง KMV เพื่อแสดงภาพกล้องบนจอบอร์ด 3D

@@ -52,6 +52,16 @@ import { runSimulatorPython, stopSimulatorPython } from '@/store/simulator' //Si
 
 const showSimulator = ref(false)//Simulator Add
 const isSimDocked = ref(false)//Simulator Add
+const simulator = ref(null)//Simulator Add
+const bgWebcamVideo = ref(null)//Simulator Add
+const isBgWebcamActive = ref(false)//Simulator Add
+const showWebcamPreview = ref(false)//Simulator Add
+const isWebcamMirrored = ref(false)//Simulator Add
+const webcamResolutionText = ref("")//Simulator Add
+const webcamPos = ref({ x: 24, y: null })//Simulator Add
+let webcamDragOffset = null//Simulator Add
+let bgWebcamStream = null//Simulator Add
+let bgWebcamStarting = false//Simulator Add
 
 const confirm = useConfirm()
 const { t } = useI18n()
@@ -97,12 +107,224 @@ const generateSimCode = () => {
   }
 }
 
+const DISPLAY_CAMERA_BLOCK_TYPES = new Set([
+  'maix3_display_camera',
+  'display_camera',
+  'maix4_display_camera',
+  'maix3_camera_capture',
+  'camera_capture',
+  'maix4_camera_capture',
+])
+
+const hasDisplayCameraBlock = (code = "") => {
+  const ws = blocklyComp.value?.workspace
+  if (ws && typeof ws.getAllBlocks === 'function') {
+    const hasBlock = ws.getAllBlocks(false).some(
+      block => DISPLAY_CAMERA_BLOCK_TYPES.has(block.type) && (typeof block.isEnabled !== 'function' || block.isEnabled())
+    )
+    if (hasBlock) return true
+  }
+  return /\bcamera\.capture\s*\(\s*\)|\bcam\.read\s*\(\s*\)/.test(code)
+}
+
+let ideWebcamTargetRes = null
+
+const updateWebcamResolutionLabel = () => {
+  if (ideWebcamTargetRes && ideWebcamTargetRes.width > 0 && ideWebcamTargetRes.height > 0) {
+    webcamResolutionText.value = `${ideWebcamTargetRes.width}×${ideWebcamTargetRes.height}`
+    return
+  }
+  const v = bgWebcamVideo.value
+  if (v && v.videoWidth && v.videoHeight) {
+    webcamResolutionText.value = `${v.videoWidth}×${v.videoHeight}`
+  }
+}
+
+const onWebcamMetadataLoaded = () => {
+  updateWebcamResolutionLabel()
+}
+
+const onWebcamDragMove = event => {
+  if (!webcamDragOffset) return
+  const maxX = Math.max(0, window.innerWidth - 260)
+  const maxY = Math.max(0, window.innerHeight - 210)
+  webcamPos.value = {
+    x: Math.min(maxX, Math.max(8, event.clientX - webcamDragOffset.dx)),
+    y: Math.min(maxY, Math.max(8, event.clientY - webcamDragOffset.dy)),
+  }
+}
+
+const onWebcamDragEnd = () => {
+  webcamDragOffset = null
+  window.removeEventListener('mousemove', onWebcamDragMove)
+  window.removeEventListener('mouseup', onWebcamDragEnd)
+}
+
+const onWebcamDragStart = event => {
+  const card = event.currentTarget?.parentElement
+  const rect = card ? card.getBoundingClientRect() : { left: 24, top: window.innerHeight - 230 }
+  webcamDragOffset = {
+    dx: event.clientX - rect.left,
+    dy: event.clientY - rect.top,
+  }
+  window.addEventListener('mousemove', onWebcamDragMove)
+  window.addEventListener('mouseup', onWebcamDragEnd)
+}
+
+const setIdeWebcamResolution = async (width, height) => {
+  const w = Math.max(16, Math.min(1920, parseInt(width, 10) || 0))
+  const h = Math.max(16, Math.min(1080, parseInt(height, 10) || 0))
+  if (w <= 0 || h <= 0) return
+
+  // กรองค่าซ้ำ: หากความละเอียดตรงกับค่าปัจจุบันอยู่แล้ว ไม่ต้องสั่ง applyConstraints ซ้ำ (ป้องกันภาพกล้องค้างเมื่ออยู่ในลูป forever)
+  if (ideWebcamTargetRes && ideWebcamTargetRes.width === w && ideWebcamTargetRes.height === h) {
+    return
+  }
+
+  ideWebcamTargetRes = { width: w, height: h }
+  if (typeof window !== 'undefined') {
+    window.ideWebcamTargetResolution = ideWebcamTargetRes
+  }
+  updateWebcamResolutionLabel()
+
+  if (bgWebcamStream) {
+    const videoTrack = bgWebcamStream.getVideoTracks()[0]
+    if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
+      try {
+        await videoTrack.applyConstraints({
+          width: { ideal: w },
+          height: { ideal: h },
+        })
+      } catch (e) {
+        console.warn("[IDE Webcam] applyConstraints fallback to canvas scaling:", e)
+      }
+    }
+  }
+}
+
+const getIdeWebcamDimensions = () => {
+  if (ideWebcamTargetRes && ideWebcamTargetRes.width > 0 && ideWebcamTargetRes.height > 0) {
+    return { width: ideWebcamTargetRes.width, height: ideWebcamTargetRes.height }
+  }
+  const v = bgWebcamVideo.value
+  if (v && v.videoWidth > 0 && v.videoHeight > 0) {
+    return { width: v.videoWidth, height: v.videoHeight }
+  }
+  return { width: 240, height: 240 }
+}
+
+const stopBackgroundWebcam = () => {
+  if (bgWebcamStream) {
+    try {
+      bgWebcamStream.getTracks().forEach(track => track.stop())
+    } catch (e) {
+      console.warn("[IDE Webcam] Error stopping tracks:", e)
+    }
+    bgWebcamStream = null
+    console.log("[IDE Webcam] Background webcam stopped.")
+  }
+  isBgWebcamActive.value = false
+  showWebcamPreview.value = false
+  webcamResolutionText.value = ""
+  if (bgWebcamVideo.value) {
+    bgWebcamVideo.value.srcObject = null
+  }
+  if (typeof window !== 'undefined') {
+    window.ideBackgroundWebcamStream = null
+  }
+  if (simulator.value && typeof simulator.value.setWebcamStream === 'function') {
+    simulator.value.setWebcamStream(null)
+  }
+}
+
+const startBackgroundWebcam = async (width = null, height = null) => {
+  if (width && height) {
+    ideWebcamTargetRes = {
+      width: Math.max(16, Math.min(1920, parseInt(width, 10) || 240)),
+      height: Math.max(16, Math.min(1080, parseInt(height, 10) || 240)),
+    }
+    if (typeof window !== 'undefined') {
+      window.ideWebcamTargetResolution = ideWebcamTargetRes
+    }
+  }
+
+  if (bgWebcamStream && bgWebcamStream.getTracks().some(t => t.readyState === 'live')) {
+    isBgWebcamActive.value = true
+    if (width && height) {
+      setIdeWebcamResolution(width, height)
+    }
+    if (simulator.value && typeof simulator.value.setWebcamStream === 'function') {
+      simulator.value.setWebcamStream(bgWebcamStream)
+    }
+    return bgWebcamStream
+  }
+  if (bgWebcamStarting) return null
+  if (!navigator?.mediaDevices?.getUserMedia) {
+    console.warn("[IDE Webcam] getUserMedia is not supported in this browser.")
+    return null
+  }
+
+  bgWebcamStarting = true
+  try {
+    const videoConstraint = (ideWebcamTargetRes && ideWebcamTargetRes.width > 0 && ideWebcamTargetRes.height > 0)
+      ? { width: { ideal: ideWebcamTargetRes.width }, height: { ideal: ideWebcamTargetRes.height } }
+      : true
+    const stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraint, audio: false })
+    if (!showSimulator.value) {
+      stream.getTracks().forEach(track => track.stop())
+      return null
+    }
+    bgWebcamStream = stream
+    isBgWebcamActive.value = true
+    await nextTick()
+    if (bgWebcamVideo.value) {
+      bgWebcamVideo.value.srcObject = stream
+      try {
+        await bgWebcamVideo.value.play()
+        onWebcamMetadataLoaded()
+      } catch (playErr) {
+        console.warn("[IDE Webcam] Video autoplay warning:", playErr)
+      }
+    }
+    if (typeof window !== 'undefined') {
+      window.ideBackgroundWebcamStream = stream
+      window.ideBackgroundWebcamVideo = bgWebcamVideo.value
+    }
+    if (simulator.value && typeof simulator.value.setWebcamStream === 'function') {
+      simulator.value.setWebcamStream(stream)
+    }
+    console.log("[IDE Webcam] Background webcam started.")
+    return stream
+  } catch (err) {
+    isBgWebcamActive.value = false
+    console.warn("[IDE Webcam] Unable to open background webcam:", err)
+    return null
+  } finally {
+    bgWebcamStarting = false
+  }
+}
+
+const syncBackgroundWebcam = (code = "") => {
+  ideWebcamTargetRes = null
+  if (typeof window !== 'undefined') {
+    window.ideWebcamTargetResolution = null
+  }
+  if (showSimulator.value && hasDisplayCameraBlock(code)) {
+    startBackgroundWebcam()
+  } else {
+    stopBackgroundWebcam()
+  }
+}
+
 const openSimulator = async () => {
+  const code = generateSimCode()
   if (showSimulator.value === false) {
     showSimulator.value = true
+    syncBackgroundWebcam(code)
     await sleep(600)
+  } else {
+    syncBackgroundWebcam(code)
   }
-  const code = generateSimCode()
   if (code) {
     toast.info(t("simulator.uploading"))
     await boardStore.upload_kmv(code)
@@ -112,6 +334,7 @@ const openSimulator = async () => {
 
 const closeSimulator = () => {
   showSimulator.value = false
+  stopBackgroundWebcam()
   stopSimulatorPython()
 }
 
@@ -373,12 +596,21 @@ onMounted(() => {
   // ฟังก์ชันที่ปุ่มใน Unity KMV เรียกมายัง Vue IDE
   window.runBlocklyFromSim = async () => {
     const code = generateSimCode()
+    syncBackgroundWebcam(code)
     if (!code) return
     await boardStore.upload_kmv(code)
   }
   window.stopBlocklyFromSim = () => {
+    stopBackgroundWebcam()
     stopSimulatorPython()
   }
+  window.isIdeBackgroundWebcamActive = () => Boolean(
+    bgWebcamStream && bgWebcamStream.getTracks().some(t => t.readyState === 'live')
+  )
+  window.startIdeBackgroundWebcam = (w, h) => startBackgroundWebcam(w, h)
+  window.stopIdeBackgroundWebcam = () => stopBackgroundWebcam()
+  window.setIdeWebcamResolution = (w, h) => setIdeWebcamResolution(w, h)
+  window.getIdeWebcamDimensions = () => getIdeWebcamDimensions()
 
   // รองรับการส่งข้อความผ่าน postMessage จาก Iframe KMV
   const onSimMessage = event => {
@@ -398,6 +630,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  onWebcamDragEnd()
+  stopBackgroundWebcam()
   if (typeof window !== 'undefined') {
     if (window._kmv_onSimMessage) {
       window.removeEventListener('message', window._kmv_onSimMessage)
@@ -405,6 +639,14 @@ onBeforeUnmount(() => {
     }
     delete window.runBlocklyFromSim
     delete window.stopBlocklyFromSim
+    delete window.isIdeBackgroundWebcamActive
+    delete window.startIdeBackgroundWebcam
+    delete window.stopIdeBackgroundWebcam
+    delete window.setIdeWebcamResolution
+    delete window.getIdeWebcamDimensions
+    delete window.ideWebcamTargetResolution
+    delete window.ideBackgroundWebcamStream
+    delete window.ideBackgroundWebcamVideo
     stopSimulatorPython()
   }
 })
@@ -564,6 +806,26 @@ watch(selectedMenu, val => {
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
             <button
+              v-if="isBgWebcamActive"
+              :style="{
+                background: showWebcamPreview ? 'rgba(0, 230, 118, 0.2)' : 'rgba(255,255,255,0.12)',
+                border: showWebcamPreview ? '1px solid #00e676' : '1px solid rgba(255,255,255,0.15)',
+                color: showWebcamPreview ? '#00e676' : '#ffffff',
+                padding: '4px 10px',
+                borderRadius: '6px',
+                cursor: 'pointer',
+                fontSize: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                transition: 'all 0.15s'
+              }"
+              title="แสดง/ซ่อนหน้าต่าง Webcam บน IDE"
+              @click="showWebcamPreview = !showWebcamPreview"
+            >
+              <span>📷 Webcam</span>
+            </button>
+            <button
               style="
                 background: rgba(255,255,255,0.12);
                 border: 1px solid rgba(255,255,255,0.15);
@@ -610,6 +872,114 @@ watch(selectedMenu, val => {
           >
 
         </simulator-controller>
+      </div>
+      <!-- Floating Webcam Preview Window on IDE (keeps <video> live offscreen when hidden so KMV never freezes) -->
+      <div
+        :style="(isBgWebcamActive && showWebcamPreview) ? {
+          position: 'fixed',
+          left: webcamPos.x + 'px',
+          top: webcamPos.y !== null ? (webcamPos.y + 'px') : 'auto',
+          bottom: webcamPos.y === null ? '24px' : 'auto',
+          width: '260px',
+          zIndex: 10000,
+          background: '#1a1d24',
+          border: '2px solid #00e676',
+          borderRadius: '10px',
+          boxShadow: '0 10px 28px rgba(0,0,0,0.55)',
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          userSelect: 'none'
+        } : {
+          position: 'fixed',
+          width: '2px',
+          height: '2px',
+          opacity: 0.01,
+          pointerEvents: 'none',
+          left: '0px',
+          top: '0px',
+          zIndex: -1,
+          overflow: 'hidden'
+        }"
+      >
+        <div
+          style="
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 10px;
+            background: #252830;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: move;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+          "
+          title="ลากเพื่อย้ายตำแหน่งหน้าต่าง Webcam"
+          @mousedown="onWebcamDragStart"
+        >
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: #00e676; display: inline-block;" />
+            <span>IDE Webcam</span>
+            <span
+              v-if="webcamResolutionText"
+              style="font-size: 10px; color: #9ecbff; font-weight: 400;"
+            >
+              ({{ webcamResolutionText }})
+            </span>
+          </div>
+          <div
+            style="display: flex; align-items: center; gap: 4px;"
+            @mousedown.stop
+          >
+            <button
+              style="
+                background: rgba(255,255,255,0.12);
+                border: none;
+                color: #ffffff;
+                padding: 2px 6px;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 11px;
+              "
+              title="กลับด้านภาพซ้าย-ขวา (เฉพาะพรีวิวบน IDE)"
+              @click="isWebcamMirrored = !isWebcamMirrored"
+            >
+              ↔
+            </button>
+            <button
+              style="
+                background: rgba(255,255,255,0.12);
+                border: none;
+                color: #ffffff;
+                padding: 2px 6px;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 11px;
+              "
+              title="ซ่อนพรีวิว (กล้องยังคงส่งภาพเข้า KMV เบื้องหลัง)"
+              @click="showWebcamPreview = false"
+            >
+              —
+            </button>
+          </div>
+        </div>
+        <video
+          ref="bgWebcamVideo"
+          autoplay
+          playsinline
+          muted
+          :style="{
+            width: '100%',
+            height: 'auto',
+            maxHeight: '195px',
+            display: 'block',
+            background: '#000000',
+            objectFit: 'contain',
+            transform: isWebcamMirrored ? 'scaleX(-1)' : 'none'
+          }"
+          @loadedmetadata="onWebcamMetadataLoaded"
+        />
       </div>
       <!-- Simulator Add (end)-->
     </VMain>

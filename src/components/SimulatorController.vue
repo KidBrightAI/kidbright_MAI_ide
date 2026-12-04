@@ -73,15 +73,23 @@ export default {
         } catch (e) {}
         this.writePinToKMV("BOARD", boardVal)
 
-        // ส่งสถานะ DISPLAY_CAMERA เริ่มต้น (0) ไปยัง Iframe
-        this.writePinToKMV("DISPLAY_CAMERA", "0")
-
         // ส่งสถานะ DRAW_TEXT เริ่มต้น (0) ไปยัง Iframe
         this.writePinToKMV("DRAW_TEXT", "0")
 
-        // ส่งสถานะ CAMERA_RESOLUTION และ CAMERA_CLOSE เริ่มต้น (0) ไปยัง Iframe
-        this.writePinToKMV("CAMERA_RESOLUTION", "0")
-        this.writePinToKMV("CAMERA_CLOSE", "0")
+        // หาก IDE เปิดกล้องเบื้องหลังไว้แล้ว ให้ส่ง MediaStream เข้า Iframe เพื่อใช้กับ Unity .jslib (Method 3)
+        if (typeof window !== "undefined" && window.ideBackgroundWebcamStream) {
+          this.setWebcamStream(window.ideBackgroundWebcamStream)
+        }
+      }
+    },
+    setWebcamStream(stream) {
+      const iframeWin = this.$refs.gameInstance?.contentWindow
+      if (iframeWin && typeof iframeWin.setIDEWebcamStream === "function") {
+        try {
+          iframeWin.setIDEWebcamStream(stream || null)
+        } catch (e) {
+          console.warn("[Vue Webcam Bridge] Failed to attach stream to KMV iframe:", e)
+        }
       }
     },
     writePinToKMV(pin, val) {
@@ -92,58 +100,27 @@ export default {
 
       // ตรวจสอบความพร้อมของฟังก์ชันใน Iframe ก่อนส่งค่า
       if (iframeWin && typeof iframeWin.setPinState === "function") {
-        iframeWin.setPinState(pin, val)
-        // หากชื่อ Pin เป็นตัวเลขล้วน (เช่น "14") ให้ส่งในรูปแบบ "PH14" เพิ่มเติมด้วย เพื่อให้เข้ากับ Unity Script ทุกรูปแบบ
-        if (/^\d+$/.test(String(pin))) {
-          iframeWin.setPinState("PH" + pin, val)
-        }
-        // แมปปิ้งพินสำหรับ KidBright Micro AI Plus (A23..A15 <-> IO2..IO8)
-        const aToIo = { 'A23': 'IO2', 'A27': 'IO3', 'A25': 'IO4', 'A22': 'IO5', 'A24': 'IO6', 'P24': 'IO7', 'A15': 'IO8', 'A17': 'IO9', 'A14': 'IO10' }
-        const ioToA = { 'IO2': 'A23', 'IO3': 'A27', 'IO4': 'A25', 'IO5': 'A22', 'IO6': 'A24', 'IO7': 'P24', 'IO8': 'A15', 'IO9': 'A17', 'IO10': 'A14' }
         const strPin = String(pin).toUpperCase()
-        if (aToIo[strPin]) {
-          iframeWin.setPinState(aToIo[strPin], val)
-        }
-        if (ioToA[strPin]) {
-          iframeWin.setPinState(ioToA[strPin], val)
-        }
-        if (pin === "DISPLAY_COLOR" || pin === "COLOR") {
+        if (strPin === "DISPLAY_COLOR" || strPin === "COLOR") {
           iframeWin.setPinState("DISPLAY_COLOR", val)
-          iframeWin.setPinState("COLOR", val)
-          if (typeof iframeWin.setDisplayColor === "function") {
-            try { iframeWin.setDisplayColor(val) } catch (e) {}
-          }
-        }
-        if (pin === "DISPLAY_CAMERA" || pin === "CAMERA") {
-          iframeWin.setPinState("DISPLAY_CAMERA", val)
-          iframeWin.setPinState("CAMERA", val)
-          if (typeof iframeWin.setDisplayCamera === "function") {
-            try { iframeWin.setDisplayCamera(val) } catch (e) {}
-          }
-        }
-        if (pin === "DRAW_TEXT" || pin === "DISPLAY_DRAW_TEXT") {
+        } else if (strPin === "DRAW_TEXT" || strPin === "DISPLAY_DRAW_TEXT") {
           iframeWin.setPinState("DRAW_TEXT", val)
-          if (typeof iframeWin.setDrawText === "function") {
-            try { iframeWin.setDrawText(val) } catch (e) {}
-          }
-        }
-        if (pin === "CAMERA_RESOLUTION" || pin === "SET_CAMERA_RESOLUTION") {
-          iframeWin.setPinState("CAMERA_RESOLUTION", val)
-          if (typeof iframeWin.setCameraResolution === "function") {
-            try { iframeWin.setCameraResolution(val) } catch (e) {}
-          }
-        }
-        if (pin === "CAMERA_CLOSE" || pin === "CLOSE_CAMERA") {
-          iframeWin.setPinState("CAMERA_CLOSE", val)
-          if (typeof iframeWin.setCameraClose === "function") {
-            try { iframeWin.setCameraClose(val) } catch (e) {}
-          }
-        }
-        if (pin === "BOARD" || pin === "BOARD_VER" || pin === "BOARD_TYPE") {
+        } else if (strPin === "BOARD" || strPin === "BOARD_VER" || strPin === "BOARD_TYPE") {
           iframeWin.setPinState("BOARD", val)
-          iframeWin.setPinState("BOARD_VER", val)
-          if (typeof iframeWin.setBoard === "function") {
-            try { iframeWin.setBoard(val) } catch (e) {}
+        } else {
+          iframeWin.setPinState(pin, val)
+          // หากชื่อ Pin เป็นตัวเลขล้วน (เช่น "14") ให้ส่งในรูปแบบ "PH14" เพิ่มเติมด้วย เพื่อให้เข้ากับ Unity Script ทุกรูปแบบ
+          if (/^\d+$/.test(String(pin))) {
+            iframeWin.setPinState("PH" + pin, val)
+          }
+          // แมปปิ้งพินสำหรับ KidBright Micro AI Plus (A23..A15 <-> IO2..IO8)
+          const aToIo = { 'A23': 'IO2', 'A27': 'IO3', 'A25': 'IO4', 'A22': 'IO5', 'A24': 'IO6', 'P24': 'IO7', 'A15': 'IO8', 'A17': 'IO9', 'A14': 'IO10' }
+          const ioToA = { 'IO2': 'A23', 'IO3': 'A27', 'IO4': 'A25', 'IO5': 'A22', 'IO6': 'A24', 'IO7': 'P24', 'IO8': 'A15', 'IO9': 'A17', 'IO10': 'A14' }
+          if (aToIo[strPin]) {
+            iframeWin.setPinState(aToIo[strPin], val)
+          }
+          if (ioToA[strPin]) {
+            iframeWin.setPinState(ioToA[strPin], val)
           }
         }
       } else {

@@ -14,9 +14,10 @@ python.pythonGenerator.forBlock['maix4_camera_resolution'] = function (block, ge
   generator.definitions_['from_maix_import_camera'] = 'from maix import camera'
   var value_width = generator.valueToCode(block, 'width', python.Order.ATOMIC) || '320'
   var value_height = generator.valueToCode(block, 'height', python.Order.ATOMIC) || '240'
+  generator.definitions_['init_camera'] = `cam = camera.Camera(int(${value_width}), int(${value_height}))`
 
   // Initialize camera object 'cam'
-  return `try:\n  import js\n  if hasattr(js, 'writePinToKMV'):\n    js.writePinToKMV('CAMERA_RESOLUTION', '1,%s,%s' % (str(int(${value_width})), str(int(${value_height}))))\nexcept Exception:\n  pass\ncam = camera.Camera(int(${value_width}), int(${value_height}))\n`
+  return `cam = camera.Camera(int(${value_width}), int(${value_height}))\n`
 }
 
 python.pythonGenerator.forBlock['maix4_camera_capture'] = function (block, generator) {
@@ -27,7 +28,7 @@ python.pythonGenerator.forBlock['maix4_camera_capture'] = function (block, gener
 }
 
 python.pythonGenerator.forBlock['maix4_camera_close'] = function (block, generator) {
-  return "try:\n  import js\n  if hasattr(js, 'writePinToKMV'):\n    js.writePinToKMV('CAMERA_CLOSE', '1')\n    js.writePinToKMV('DISPLAY_CAMERA', '0')\nexcept Exception:\n  pass\ncam.close()\n"
+  return 'cam.close()\n'
 }
 
 // Display
@@ -97,14 +98,11 @@ python.pythonGenerator.forBlock['maix4_display_camera'] = function (block, gener
   // Ensure cam and disp exist
   if (!generator.definitions_['init_display']) generator.definitions_['init_display'] = 'disp = display.Display()'
 
-  // Use cam directly or init default
-  var cam_init = generator.definitions_['init_camera'] ? '' : 'cam = camera.Camera(320, 240)\n'
-
   if (!generator.definitions_['init_camera']) {
     generator.definitions_['init_camera'] = 'cam = camera.Camera(320, 240)'
   }
 
-  return "try:\n  import js\n  if hasattr(js, 'writePinToKMV'):\n    js.writePinToKMV('DISPLAY_CAMERA', '1')\nexcept Exception:\n  pass\ndisp.show(cam.read())\n"
+  return 'disp.show(cam.read())\n'
 }
 
 var COLOUR_PALETTE_70 = [

@@ -2,7 +2,7 @@ python.pythonGenerator.forBlock['maix3_display_camera'] = function(block, genera
   generator.definitions_['from_maix_import_camera'] = 'from maix import camera'
   generator.definitions_['from_maix_import_display'] = 'from maix import display'
   
-  return "try:\n  import js\n  if hasattr(js, 'writePinToKMV'):\n    js.writePinToKMV('DISPLAY_CAMERA', '1')\nexcept Exception:\n  pass\ndisplay.show(camera.capture())\n"
+  return 'display.show(camera.capture())\n'
 }
 
 var COLOUR_PALETTE_70 = [
