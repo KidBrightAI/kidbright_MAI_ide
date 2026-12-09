@@ -17,6 +17,9 @@ _state = {'installed': False}
 V831 = 1
 LIVE = ('loading', 'ready')
 
+# โมเดลที่ไม่ต้องเทรน เรียกด้วยชื่อแทน hash ของโปรเจค (detector_runtime.py บนบอร์ดใช้ชื่อเดียวกัน)
+PRETRAINED = ('coco80',)
+
 
 def _call(name, *args, default=None):
     mod = sys.modules.get('js')
@@ -30,8 +33,8 @@ def _call(name, *args, default=None):
     return default if result is None else result
 
 
-def _live():
-    return _call('ai_status', default='missing') in LIVE
+def _live(which=''):
+    return _call('ai_status', which, default='missing') in LIVE
 
 
 def _board():
@@ -62,8 +65,8 @@ def _size(img):
     return 0, 0
 
 
-def _load(labels):
-    return _call('ai_load', json.dumps([str(x) for x in labels]), default='missing')
+def _load(labels, which=''):
+    return _call('ai_load', json.dumps([str(x) for x in labels]), which, default='missing')
 
 
 class Classifier:
@@ -102,13 +105,14 @@ class DetectorBox:
 class Detector:
     def __init__(self, hash='', labels=None, *args, **kwargs):
         self.labels = list(labels) if labels else []
-        _load(self.labels)
+        self._which = hash if hash in PRETRAINED else ''
+        _load(self.labels, self._which)
 
     def detect(self, img=None, conf=0.5, iou=0.45, *args, **kwargs):
-        if not _live():
+        if not _live(self._which):
             return [DetectorBox(self.labels[0] if self.labels else 'Simulated_Object')]
         w, h = _size(img)
-        raw = _call('ai_detect', float(conf), float(iou), w, h, default='[]')
+        raw = _call('ai_detect', float(conf), float(iou), w, h, self._which, default='[]')
         return [
             DetectorBox(b['label'], int(b['class_id']), float(b['x']), float(b['y']), float(b['w']), float(b['h']), float(b['score']))
             for b in json.loads(raw)

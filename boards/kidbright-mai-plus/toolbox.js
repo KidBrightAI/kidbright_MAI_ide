@@ -3,9 +3,8 @@ import { t } from "@/plugins/i18n"
 
 //const workspaceStore = useWorkspaceStore();
 
-const blockAIObjectDetection = `
-<label text="${t('toolbox.label.objectDetection')}"></label>
-<block type="maix3_nn_yolo_load"></block>
+// detect, then read the boxes: the same blocks for the project's detector and the everyday-object one
+const blockAIDetectionUse = `
 <block type="maix3_nn_yolo_detect"></block>
 <block type="variables_set">
 <field name="VAR">detect_results</field>
@@ -30,6 +29,16 @@ const blockAIObjectDetection = `
   </block>
 </value>
 </block>`
+const blockAIObjectDetection = `
+<label text="${t('toolbox.label.objectDetection')}"></label>
+<block type="maix3_nn_yolo_load"></block>
+${blockAIDetectionUse}`
+
+// no training needed: YOLO11n on the 80 COCO classes (see maix3_nn_yolo_load_coco)
+const blockAIEverydayObjects = withUse => `
+<label text="${t('toolbox.label.everydayObjects')}"></label>
+<block type="maix3_nn_yolo_load_coco"></block>
+${withUse ? blockAIDetectionUse : ''}`
 const blockAIImageClassification = `
 <label text="${t('toolbox.label.imageClassification')}"></label>
 <block type="maix3_nn_classify_load"></block>            
@@ -57,7 +66,7 @@ export default function () {
     return workspaceStore.model
   }
 
-  const categoryByModelType = () => {
+  const projectBlocks = () => {
     const workspaceStore = useWorkspaceStore()
     const modelType = workspaceStore.projectType
     if (modelType == "IMAGE_CLASSIFICATION") {
@@ -71,6 +80,13 @@ export default function () {
     }
 
     return ""
+  }
+
+  // the project's own model blocks when it has a model, then the everyday-object detector, which every project can use
+  const categoryByModelType = () => {
+    const own = isHasAI() ? projectBlocks() : ""
+
+    return own + blockAIEverydayObjects(own !== blockAIObjectDetection)
   }
 
   return [
@@ -124,7 +140,7 @@ export default function () {
         },
       ],
     },
-    isHasAI() ?
+    true ?
       {
         name: t("toolbox.category.ai"),
         color: "#5ba58c",

@@ -104,6 +104,103 @@ _boxes = []
   return 'print("yolo loaded")\n'
 }
 
+// Everyday objects, no training: the 80 COCO classes of YOLO11n in Ultralytics order.
+// The board runs /root/models/yolo11n.mud (shipped with MaixPy), the simulator
+// src/static/ml/models/yolo11n.onnx, the same model; detector_runtime.py and the
+// simulator know it by the name "coco80" instead of a project model hash.
+const COCO_LABELS = [
+  "person",
+  "bicycle",
+  "car",
+  "motorcycle",
+  "airplane",
+  "bus",
+  "train",
+  "truck",
+  "boat",
+  "traffic light",
+  "fire hydrant",
+  "stop sign",
+  "parking meter",
+  "bench",
+  "bird",
+  "cat",
+  "dog",
+  "horse",
+  "sheep",
+  "cow",
+  "elephant",
+  "bear",
+  "zebra",
+  "giraffe",
+  "backpack",
+  "umbrella",
+  "handbag",
+  "tie",
+  "suitcase",
+  "frisbee",
+  "skis",
+  "snowboard",
+  "sports ball",
+  "kite",
+  "baseball bat",
+  "baseball glove",
+  "skateboard",
+  "surfboard",
+  "tennis racket",
+  "bottle",
+  "wine glass",
+  "cup",
+  "fork",
+  "knife",
+  "spoon",
+  "bowl",
+  "banana",
+  "apple",
+  "sandwich",
+  "orange",
+  "broccoli",
+  "carrot",
+  "hot dog",
+  "pizza",
+  "donut",
+  "cake",
+  "chair",
+  "couch",
+  "potted plant",
+  "bed",
+  "dining table",
+  "toilet",
+  "tv",
+  "laptop",
+  "mouse",
+  "remote",
+  "keyboard",
+  "cell phone",
+  "microwave",
+  "oven",
+  "toaster",
+  "sink",
+  "refrigerator",
+  "book",
+  "clock",
+  "vase",
+  "scissors",
+  "teddy bear",
+  "hair drier",
+  "toothbrush",
+]
+
+python.pythonGenerator.forBlock['maix3_nn_yolo_load_coco'] = function (block, generator) {
+  generator.definitions_['detector_import'] = 'from detector_runtime import Detector'
+  generator.definitions_['detector_init'] = `
+_yolo_labels = [${COCO_LABELS.map(name => JSON.stringify(name)).join(', ')}]
+_yolo = Detector("coco80", _yolo_labels)
+_boxes = []
+`
+  return 'print("yolo loaded")\n'
+}
+
 python.pythonGenerator.forBlock['maix3_nn_yolo_detect'] = function (block, generator) {
   const value_image = generator.valueToCode(block, 'image', python.Order.ATOMIC)
   const number_nms = block.getFieldValue('nms')

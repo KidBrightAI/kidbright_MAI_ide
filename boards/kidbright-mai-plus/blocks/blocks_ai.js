@@ -104,6 +104,15 @@ Blockly.defineBlocksWithJsonArray([{
   "helpUrl": "",
 },
 {
+  "type": "maix3_nn_yolo_load_coco",
+  "message0": "%{BKY_KB_MAIPLUS_MAIX3_NN_YOLO_LOAD_COCO}",
+  "previousStatement": null,
+  "nextStatement": null,
+  "colour": 120,
+  "tooltip": "",
+  "helpUrl": "",
+},
+{
   "type": "maix3_nn_yolo_detect",
   "message0": "%{BKY_KB_MAIPLUS_MAIX3_NN_YOLO_DETECT}",
   "args0": [

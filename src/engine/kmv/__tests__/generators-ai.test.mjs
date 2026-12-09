@@ -47,3 +47,17 @@ test('labels are in the server class order (Python sort of the bare names) and s
     assert.ok(code.includes('_labels = ["Dog", "cat", "cat 2", "say \\"hi\\""]'), `${board}: ${code}`)
   }
 })
+
+test('the everyday-object detector names the 80 COCO classes in model order and needs no project model', () => {
+  const forBlock = loadGenerators('kidbright-mai-plus', [])
+  const gen = { definitions_: {}, valueToCode: () => '' }
+  forBlock.maix3_nn_yolo_load_coco({ getFieldValue: () => '' }, gen)
+  const code = gen.definitions_.detector_init
+  assert.ok(code.includes('_yolo = Detector("coco80", _yolo_labels)'), code)
+  const labels = JSON.parse(code.match(/_yolo_labels = (\[.*\])/)[1])
+  assert.equal(labels.length, 80)
+  assert.deepEqual([labels[0], labels[15], labels[16], labels[79]], ['person', 'cat', 'dog', 'toothbrush'])
+
+  // the project's detector and this one share _yolo and _boxes, so the detect and result blocks work with either
+  assert.equal(gen.definitions_.detector_import, 'from detector_runtime import Detector')
+})

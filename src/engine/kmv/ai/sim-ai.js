@@ -13,6 +13,30 @@ import { useWorkspaceStore } from '@/store/workspace'
 
 export const kmvVision = new VisionRuntime({ camera: ideWebcamFrames })
 
+// โมเดลที่ไม่ต้องเทรน เรียกด้วยชื่อแทน hash ของโปรเจค (บล็อก maix3_nn_yolo_load_coco)
+// บนบอร์ดเป็นโมเดลที่มากับ MaixPy ใน /root/models ส่วนในซิมเป็นไฟล์ ONNX ตัวเดียวกันที่แจกไปกับ IDE
+export const PRETRAINED = Object.freeze({
+  coco80: Object.freeze({
+    url: '/src/static/ml/models/yolo11n.onnx',
+    info: Object.freeze({ projectType: 'OBJECT_DETECTION', modelType: 'yolo11n', boardId: 'kidbright-mai-plus' }),
+  }),
+})
+
+const pretrained = new Map()
+
+// runtime ของโมเดลตามชื่อ ไม่มีชื่อ (หรือไม่รู้จัก) คือโมเดลของโปรเจค
+export function visionFor(which) {
+  const spec = which ? PRETRAINED[which] : null
+  if (!spec) return kmvVision
+  if (!pretrained.has(which)) {
+    const runtime = new VisionRuntime({ camera: ideWebcamFrames })
+    runtime.modelSource = async () => ({ key: which, info: spec.info, labels: [], read: async () => (await fetch(spec.url)).arrayBuffer() })
+    pretrained.set(which, runtime)
+  }
+
+  return pretrained.get(which)
+}
+
 function labelNames(labels) {
   return (labels || []).map(l => (l && typeof l === 'object' ? l.label : l)).filter(l => l !== undefined && l !== null).map(String).sort()
 }
@@ -68,7 +92,7 @@ export const simAi = {
     return ws.currentBoard?.id === 'kidbright-mai-plus' ? 2 : 1
   },
 
-  ai_load(labelsJson) {
+  ai_load(labelsJson, which) {
     let labels = []
     try {
       labels = JSON.parse(labelsJson || '[]')
@@ -76,11 +100,11 @@ export const simAi = {
       labels = []
     }
 
-    return kmvVision.load(labels)
+    return visionFor(which).load(labels)
   },
 
-  ai_status() {
-    return kmvVision.status
+  ai_status(which) {
+    return visionFor(which).status
   },
 
   ai_classify() {
@@ -90,8 +114,8 @@ export const simAi = {
   },
 
   // กรอบในพิกัดของภาพ w × h ที่ Python ใช้
-  ai_detect(conf, iou, w, h) {
-    return JSON.stringify(kmvVision.detect(Number(conf), Number(iou), Number(w) || 0, Number(h) || 0))
+  ai_detect(conf, iou, w, h, which) {
+    return JSON.stringify(visionFor(which).detect(Number(conf), Number(iou), Number(w) || 0, Number(h) || 0))
   },
 }
 
@@ -116,7 +140,9 @@ export async function prepareSimAi(pyodide, rawCode) {
     installed = pyodide
   }
   kmvVision.reset()
+  for (const runtime of pretrained.values()) runtime.reset()
 
-  // บล็อก AI: รู้ก่อนเริ่มว่าโปรเจคมีโมเดลไหม ผลครั้งแรกจึงตรงกับรอบที่เหลือ
-  if (/\b(classifier_runtime|detector_runtime)\b/.test(rawCode || '')) await kmvVision.prepare()
+  // บล็อก AI ที่ใช้โมเดลของโปรเจค: รู้ก่อนเริ่มว่าโปรเจคมีโมเดลไหม ผลครั้งแรกจึงตรงกับรอบที่เหลือ
+  // โมเดลที่ไม่ต้องเทรน (Detector("coco80", ...)) ไม่นับ เพราะมีไฟล์เสมอและไม่ต้องเตือนว่าโปรเจคไม่มีโมเดล
+  if (/\bClassifier\(|\bDetector\(\s*"(?!coco80")/.test(rawCode || '')) await kmvVision.prepare()
 }

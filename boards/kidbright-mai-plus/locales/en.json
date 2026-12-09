@@ -9,6 +9,7 @@
   "KB_MAIPLUS_MAIX3_NN_VOICE_GET_RESULT_OPT_CLASS_ID": "class_id",
   "KB_MAIPLUS_MAIX3_NN_VOICE_GET_RESULT_OPT_PROBABILITY": "probability",
   "KB_MAIPLUS_MAIX3_NN_YOLO_LOAD": "load object detection model",
+  "KB_MAIPLUS_MAIX3_NN_YOLO_LOAD_COCO": "load the everyday-object detector, 80 kinds (no training)",
   "KB_MAIPLUS_MAIX3_NN_YOLO_DETECT": "Detect Image %1 with NMS %2 threshold %3",
   "KB_MAIPLUS_MAIX3_NN_YOLO_GET_RESULT_ARRAY": "get results",
   "KB_MAIPLUS_MAIX3_NN_YOLO_GET_COUNT": "get object detected count",
