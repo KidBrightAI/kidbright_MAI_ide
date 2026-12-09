@@ -11,8 +11,8 @@
     "dense": "Dense Layer",
     "flatten": "Flatten Layer",
     "maxPooling": "Max Pooling Layer",
-    "landmarkInput": "Landmarks",
-    "featureClassifier": "Classifier (trains in the browser)"
+    "landmarkInput": "What the model looks at",
+    "featureClassifier": "Classifier"
   },
   "field": {
     "modelInput": "Model Input",
@@ -21,7 +21,7 @@
     "modelOutputTensor": "Model Output {'|'} Tensor",
     "tensor": "Tensor",
     "modelType": "Model Type",
-    "trainSplit": "Train Split",
+    "trainSplit": "Pictures for training (%)",
     "epochs": "Epochs",
     "batchSize": "Batch Size",
     "learningRate": "Learning Rate",
@@ -37,14 +37,14 @@
     "poolSize": "Pool Size",
     "validateMatrix": "Validate Matrix",
     "saveMethod": "Save Method",
-    "landmark": "Landmarks",
+    "landmark": "Look at",
     "classifier": "Classifier",
-    "knnK": "k (KNN)",
-    "knnMetric": "Distance (KNN)",
-    "svcC": "C (SVC)",
-    "mlpHidden": "Hidden units (MLP)",
-    "mlpEpochs": "Epochs (MLP)",
-    "mlpLearningRate": "Learning rate (MLP)"
+    "knnK": "Pictures to compare",
+    "knnMetric": "Difference",
+    "svcC": "Strictness",
+    "mlpHidden": "Neurons",
+    "mlpEpochs": "Training rounds",
+    "mlpLearningRate": "Learning rate"
   },
   "option": {
     "validationAccuracy": "Validation Accuracy",
@@ -62,14 +62,20 @@
     "voiceCnnRecommended": "Voice CNN (Recommended)",
     "yolo11nSpeed": "YOLO 11n (Speed)",
     "yolo11sAccuracy": "YOLO 11s (Accuracy)",
-    "hand": "Hand (21 points)",
-    "knn": "KNN",
-    "svc": "SVC (linear)",
-    "mlp": "MLP (neural network)",
-    "euclidean": "Euclidean",
-    "cosine": "Cosine",
+    "hand": "Hand pose (21 points)",
+    "knn": "Most similar pictures (KNN)",
+    "svc": "Dividing lines (SVC)",
+    "mlp": "Neural network (MLP)",
+    "euclidean": "Difference by distance",
+    "cosine": "Difference by angle",
     "face": "Face (478 points)",
-    "body": "Body (17 points)",
-    "image": "Whole image (MobileNetV2, ImageNet)"
+    "body": "Body pose (17 points)",
+    "image": "The whole picture"
+  },
+  "tools": {
+    "reset": "Start the graph again",
+    "save": "Save the graph to a file",
+    "open": "Open a graph from a file",
+    "compute": "Compute the settings (for developers)"
   }
 }

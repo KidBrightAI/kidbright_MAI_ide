@@ -1,35 +1,32 @@
-<template>  
-  <BaklavaEditor :view-model="baklava" />    
-  <div style="position: absolute; top: 90px;">
-    <VBtn
-      class="me-2 ms-4"
-      size="small"
-      icon="mdi-refresh"
-      @click="resetToDefault"
-    />
-    <VBtn
-      class="mx-1"
-      size="small"
-      icon="mdi-download"
-      @click="downloadGraph"
-    />
-    <VBtn
-      class="mx-1"
-      size="small"
-      icon="mdi-upload"
-      @click="uploadGraph"
-    />
-    <VBtn
-      class="mx-1"
-      size="small"
-      icon="mdi-graph"
-      @click="testCompute"
-    />
+<template>
+  <div class="model-designer">
+    <BaklavaEditor :view-model="baklava" />
+    <!-- just under the toolbar above, however many rows the toolbar takes -->
+    <div class="model-designer__tools">
+      <VTooltip
+        v-for="(tool, i) in tools"
+        :key="tool.icon"
+        location="bottom"
+        :text="tool.label"
+      >
+        <template #activator="{ props }">
+          <VBtn
+            v-bind="props"
+            :class="i === 0 ? 'me-2 ms-4' : 'mx-1'"
+            size="small"
+            :icon="tool.icon"
+            :aria-label="tool.label"
+            @click="tool.run"
+          />
+        </template>
+      </VTooltip>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { useWorkspaceStore } from '@/store/workspace'
+import { useI18n } from "vue-i18n"
 import { BaklavaEditor, useBaklava } from "@baklavajs/renderer-vue"
 import { DependencyEngine } from "@baklavajs/engine"
 import "@baklavajs/themes/dist/syrup-dark.css"
@@ -54,6 +51,7 @@ import { FeatureClassifierNode } from "@/nodes/models/feature-classifier"
 
 
 const workspaceStore = useWorkspaceStore()
+const { t } = useI18n()
 const baklava = useBaklava()
 const editor = baklava.editor
 const engine = new DependencyEngine(editor)
@@ -201,6 +199,21 @@ const usePipeline = async kind => {
   await saveGraph()
 }
 
+// Start again in the method in use: the in-browser graph keeps its two
+// boxes, the Colab one goes back to the project's default graph.
+const resetCurrent = async () => {
+  if (workspaceStore.trainConfig?.pipeline === "landmark") await usePipeline("landmark")
+  else resetToDefault()
+}
+
+// the buttons over the graph; computing the settings only helps developers
+const tools = computed(() => [
+  { icon: "mdi-refresh", label: t("designer.tools.reset"), run: resetCurrent },
+  { icon: "mdi-download", label: t("designer.tools.save"), run: downloadGraph },
+  { icon: "mdi-upload", label: t("designer.tools.open"), run: uploadGraph },
+  ...(import.meta.env.DEV ? [{ icon: "mdi-graph", label: t("designer.tools.compute"), run: () => testCompute() }] : []),
+])
+
 const testCompute = async()=>{
   let res = await computeGraph()
   console.log(res)
@@ -290,5 +303,16 @@ $primary-color: #007e4e;
     width: 16px;
     height: 16px;
     top: calc(50% - 8px);    
+}
+.model-designer {
+  position: relative;
+  height: 100%;
+
+  &__tools {
+    position: absolute;
+    top: 16px;
+    left: 0;
+    z-index: 1;
+  }
 }
 </style>

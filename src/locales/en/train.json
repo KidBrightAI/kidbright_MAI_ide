@@ -9,19 +9,23 @@
     "accuracySeries": "Accuracy {'|'} mAP",
     "lossSeries": "Loss"
   },
+  "method": {
+    "browser": "Train in the browser",
+    "colab": "Train on Colab",
+    "browserHint": "Fast and no setup, ready in a few seconds: for everyday pictures, hand poses, faces and body poses",
+    "colabHint": "Builds a whole model on Google Colab: takes longer, for specialised pictures unlike everyday photos"
+  },
   "toolbar": {
     "converting": "Converting",
     "downloading": "Downloading {done}/{total}",
-    "tunnelUrlPlaceholder": "Put TUNNEL URL here ...",
+    "tunnelUrlPlaceholder": "Paste the tunnel URL from Colab",
     "train": "Train",
-    "terminate": "Terminate",
-    "test": "Test"
+    "terminate": "Stop training",
+    "openColab": "Open Colab",
+    "downloadModel": "Download the model"
   },
   "browser": {
-    "pipelineCnn": "Whole image (CNN on Colab)",
-    "pipelineLandmark": "Landmarks (in the browser)",
-    "train": "Train in browser",
-    "loading": "Loading the landmark model (the first time takes a while)",
+    "loading": "Loading the model (the first time takes a while)",
     "extracting": "Finding {what} {done}/{total}",
     "training": "Training {classifier}",
     "skipped": "Pictures with no {what} found: {count} (left out of training)",
@@ -33,7 +37,7 @@
     "noLabels": "Label some images first",
     "noLandmarks": "No {what} were found in any image",
     "failed": "Training failed: {error}",
-    "v831": "mAI (V831) has no landmark models, so this model works only in the simulator and is not sent to the board",
+    "v831": "mAI (V831) runs models trained in the browser only in the simulator, so this model is not sent to the board",
     "what": {
       "hand": "hands",
       "face": "faces",
