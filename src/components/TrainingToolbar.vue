@@ -2,6 +2,7 @@
 import { useServerStore } from "@/store/server"
 import { computed, onMounted } from "vue"
 import { useI18n } from "vue-i18n"
+import { TRAINING } from "@/engine/extensions"
 
 let props = defineProps({
   colabUrl : {
@@ -9,15 +10,16 @@ let props = defineProps({
     default: '',
   },
 
-  // Image classification can also train in the browser (no Colab): the
-  // toolbar then starts with the choice of training method.
-  pipelines: {
-    type: Boolean,
-    default: false,
+  // The training methods the project's extension offers (its config's
+  // `training`), and the one in use. With more than one, the toolbar starts
+  // with the choice.
+  methods: {
+    type: Array,
+    default: () => [TRAINING.COLAB],
   },
-  pipeline: {
+  method: {
     type: String,
-    default: 'cnn',
+    default: TRAINING.COLAB,
   },
   browserBusy: {
     type: Boolean,
@@ -33,11 +35,16 @@ let props = defineProps({
   },
 })
 
-let emits = defineEmits(['train', 'terminate', 'download', 'update:pipeline', 'try'])
+let emits = defineEmits(['train', 'terminate', 'download', 'update:method', 'try'])
 
-// the pipeline is "landmark" for everything trained in the browser,
-// whole pictures included (see src/nodes/inputs/landmark-input.js)
-const inBrowser = computed(() => props.pipelines && props.pipeline === 'landmark')
+const inBrowser = computed(() => props.method === TRAINING.BROWSER)
+
+// how each method shows in the choice
+const METHOD_LOOK = {
+  [TRAINING.BROWSER]: { icon: 'mdi-laptop', label: 'train.method.browser', hint: 'train.method.browserHint' },
+  [TRAINING.COLAB]: { icon: 'mdi-cloud-outline', label: 'train.method.colab', hint: 'train.method.colabHint' },
+}
+const choices = computed(() => props.methods.filter(m => METHOD_LOOK[m]).map(m => ({ value: m, ...METHOD_LOOK[m] })))
 
 const { t } = useI18n()
 const serverStore = useServerStore()
@@ -79,45 +86,31 @@ onMounted(() => {
 <template>
   <div class="training-toolbar">
     <VBtnToggle
-      v-if="pipelines"
-      :model-value="pipeline"
+      v-if="choices.length > 1"
+      :model-value="method"
       mandatory
       rounded="pill"
       color="primary"
       density="comfortable"
       class="training-toolbar__method"
       :disabled="browserBusy || serverStore.isTraining"
-      @update:model-value="$emit('update:pipeline', $event)"
+      @update:model-value="$emit('update:method', $event)"
     >
       <VTooltip
+        v-for="choice in choices"
+        :key="choice.value"
         location="bottom"
         max-width="320"
-        :text="$t('train.method.browserHint')"
+        :text="$t(choice.hint)"
       >
         <template #activator="{ props: tip }">
           <VBtn
             v-bind="tip"
-            value="landmark"
+            :value="choice.value"
             class="text-none"
-            prepend-icon="mdi-laptop"
+            :prepend-icon="choice.icon"
           >
-            {{ $t('train.method.browser') }}
-          </VBtn>
-        </template>
-      </VTooltip>
-      <VTooltip
-        location="bottom"
-        max-width="320"
-        :text="$t('train.method.colabHint')"
-      >
-        <template #activator="{ props: tip }">
-          <VBtn
-            v-bind="tip"
-            value="cnn"
-            class="text-none"
-            prepend-icon="mdi-cloud-outline"
-          >
-            {{ $t('train.method.colab') }}
+            {{ $t(choice.label) }}
           </VBtn>
         </template>
       </VTooltip>

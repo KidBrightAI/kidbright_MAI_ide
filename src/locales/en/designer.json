@@ -12,7 +12,13 @@
     "flatten": "Flatten Layer",
     "maxPooling": "Max Pooling Layer",
     "landmarkInput": "What the model looks at",
-    "featureClassifier": "Classifier"
+    "featureClassifier": "Classifier",
+    "looksAt": {
+      "image": "Looks at the whole picture",
+      "hand": "Looks at the hand (21 points)",
+      "face": "Looks at the face (478 points)",
+      "body": "Looks at the body (17 points)"
+    }
   },
   "field": {
     "modelInput": "Model Input",
@@ -37,7 +43,6 @@
     "poolSize": "Pool Size",
     "validateMatrix": "Validate Matrix",
     "saveMethod": "Save Method",
-    "landmark": "Look at",
     "classifier": "Classifier",
     "knnK": "Pictures to compare",
     "knnMetric": "Difference",
@@ -62,15 +67,11 @@
     "voiceCnnRecommended": "Voice CNN (Recommended)",
     "yolo11nSpeed": "YOLO 11n (Speed)",
     "yolo11sAccuracy": "YOLO 11s (Accuracy)",
-    "hand": "Hand pose (21 points)",
     "knn": "Most similar pictures (KNN)",
     "svc": "Dividing lines (SVC)",
     "mlp": "Neural network (MLP)",
     "euclidean": "Difference by distance",
-    "cosine": "Difference by angle",
-    "face": "Face (478 points)",
-    "body": "Body pose (17 points)",
-    "image": "The whole picture"
+    "cosine": "Difference by angle"
   },
   "tools": {
     "reset": "Start the graph again",

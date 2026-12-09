@@ -10,6 +10,7 @@
         "build:icons": "node src/@iconify/build-icons.js",
         "i18n:check": "node scripts/i18n-check.mjs",
         "test:kmv": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/kmv/__tests__/*.test.mjs",
+        "test:extensions": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/__tests__/*.test.mjs",
         "test:ml": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/classifiers/__tests__/*.test.mjs src/engine/landmarks/__tests__/*.test.mjs && python3 -B src/engine/classifiers/__tests__/test_landmark_classifier.py && python3 -B src/engine/classifiers/__tests__/test_classifier_runtime.py"
     },
     "dependencies": {

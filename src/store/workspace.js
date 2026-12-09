@@ -195,9 +195,11 @@ export const useWorkspaceStore = defineStore({
       // Apply board-specific overrides before the designer mounts so the
       // dropdowns and defaults reflect the target hardware. Node factories
       // read setBoardContext via @/engine/board-node-options.
-      setBoardContext(this.currentBoard, this.extension.id)
+      setBoardContext(this.currentBoard, this.extension)
+      // a type trained only in the browser has no default graph: the
+      // model designer builds the graph of its method (useMethod)
       this.defaultGraph = applyBoardDefaults(
-        this.extension.graph,
+        this.extension.graph || {},
         this.extension.id,
         this.currentBoard,
       )

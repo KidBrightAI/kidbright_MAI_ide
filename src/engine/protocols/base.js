@@ -2,19 +2,21 @@ import { toast } from "vue3-toastify"
 import { t } from "@/plugins/i18n"
 import { useWorkspaceStore } from "@/store/workspace"
 import { usePluginStore } from "@/store/plugin"
-import { pickByType } from "@/engine/model-formats"
+import { LandmarkJson, pickByType } from "@/engine/model-formats"
 import { appPath } from "@/engine/board-paths"
+import { boardRuns, TRAINING } from "@/engine/extensions"
 
-// Landmark models from the designer (model.json) need a landmark model on
-// the board; MaixPy3 on mAI (V831) has none, so there they stay in the
-// simulator: such a model is never uploaded, and code that classifies with
-// it is refused with a message instead of failing on the board.
-const LANDMARK_BOARDLESS = new Set(["kidbright-mai"])
-
+// A model trained in the browser (model.json) runs on a board only when the
+// board's config lists the browser method for the project's type of model
+// (aiModels in boards/*/index.js; MaixPy3 on the V831 has no landmark
+// models, for one). Elsewhere it stays in the simulator: it is never
+// uploaded, and code that classifies with it is refused with a message
+// instead of failing on the board.
 function simOnlyModel() {
   const workspaceStore = useWorkspaceStore()
 
-  return workspaceStore.model?.type === "json" && LANDMARK_BOARDLESS.has(workspaceStore.currentBoard?.id)
+  return workspaceStore.model?.type === LandmarkJson.typeTag
+    && !boardRuns(workspaceStore.currentBoard, workspaceStore.projectType, TRAINING.BROWSER)
 }
 
 function usesClassifier(code) {

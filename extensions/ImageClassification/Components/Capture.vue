@@ -92,14 +92,13 @@ import DatasetCounter from "@/components/InputConnection/DatasetCounter.vue"
 import BoardConnectionStatus from "@/components/BoardConnectionStatus.vue"
 
 import { useDatasetStore } from '@/store/dataset'
-import { useWorkspaceStore } from '@/store/workspace'
-import { landmarkKindOf } from '@/engine/landmarks/detectors'
+import { useTrainingMethod } from '@/composables/useTrainingMethod'
 
 const datasetStore = useDatasetStore()
-const workspaceStore = useWorkspaceStore()
 
-// With landmarks in the model designer, show what was found in each picture
-const landmarkKind = computed(() => landmarkKindOf(workspaceStore.trainConfig))
+// When the model is trained in the browser, show what it finds in each
+// picture (a hand, a face, a body), as the project's extension says
+const { landmark: landmarkKind } = useTrainingMethod()
 
 const current = ref([])
 const cameraReady = ref(false)

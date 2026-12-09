@@ -3,19 +3,27 @@ import ObjectDetectionStrategy from "@/engine/project-strategies/ObjectDetection
 import ImageClassificationStrategy from "@/engine/project-strategies/ImageClassificationStrategy"
 import VoiceClassificationStrategy from "@/engine/project-strategies/VoiceClassificationStrategy"
 import { loadSimModel, packSimModel, pickByType } from "@/engine/model-formats"
+import { DATASET, extensionById } from "@/engine/extensions"
+
+// How each kind of dataset goes into a project file. A type of model names
+// its kind with `dataset` in its extension's config.
+const STRATEGIES = {
+  [DATASET.IMAGES]: ImageClassificationStrategy,
+  [DATASET.OBJECTS]: ObjectDetectionStrategy,
+  [DATASET.VOICE]: VoiceClassificationStrategy,
+}
 
 export default class ProjectIOService {
   constructor(fs) {
     this.fs = fs
-    this.strategies = {
-      "OBJECT_DETECTION": new ObjectDetectionStrategy(fs),
-      "IMAGE_CLASSIFICATION": new ImageClassificationStrategy(fs),
-      "VOICE_CLASSIFICATION": new VoiceClassificationStrategy(fs),
-    }
+    this.strategies = Object.fromEntries(Object.entries(STRATEGIES).map(([kind, Strategy]) => [kind, new Strategy(fs)]))
   }
 
+  // by the project's type of model (an extension id)
   getStrategy(projectType) {
-    return this.strategies[projectType]
+    const kind = extensionById(projectType)?.dataset
+
+    return kind ? this.strategies[kind] : undefined
   }
 
   async saveProject(workspaceState, datasetStore, filename, mode = 'download') {

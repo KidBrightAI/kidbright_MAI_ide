@@ -9,15 +9,14 @@
       <Pane>
         <TrainingToolbar 
           colab-url="https://colab.research.google.com/drive/1teuNY7eLTSY0BfpuzQyAgT3bn5KpZXn3"
-          pipelines
-          :pipeline="pipeline"
+          :methods="methods"
+          :method="method"
           :browser-busy="browserBusy"
           :browser-status="browserStatus"
           :can-try="hasLandmarkModel"
-          @update:pipeline="setPipeline"
+          @update:method="setMethod"
           @try="tryOpen = true"
           @train="train"
-          @test="test"
           @download="download"
         />
         <ModelDesigner ref="modelDesigner" />
@@ -28,16 +27,16 @@
         :max-size="80"
       >          
         <VAlert
-          v-if="pipeline === 'landmark' && isV831"
+          v-if="inBrowser && !runsOnBoard"
           type="warning"
           variant="tonal"
           density="compact"
           class="ma-2"
         >
-          {{ $t('train.browser.v831') }}
+          {{ $t('train.browser.notOnBoard', { board: workspaceStore.currentBoard?.name }) }}
         </VAlert>
         <VAlert
-          v-if="pipeline === 'landmark' && labelsChanged"
+          v-if="inBrowser && labelsChanged"
           type="warning"
           variant="tonal"
           density="compact"
@@ -110,22 +109,25 @@ import { useDatasetStore } from '@/store/dataset'
 import { sharedDetector, sharedFeatureCache } from '@/engine/landmarks/detectors'
 import { trainLandmarkModel } from '@/engine/landmarks/train-landmark'
 import { LandmarkJson } from '@/engine/model-formats'
+import { useTrainingMethod } from '@/composables/useTrainingMethod'
 
 const workspaceStore = useWorkspaceStore()
 const serverStore = useServerStore()
 const datasetStore = useDatasetStore()
 const { t } = useI18n()
 
-// Landmarks + a classifier train in the browser; the CNN trains on Colab.
-// Each landmark model loads once per page (shared with the Capture and
-// Annotate steps), and features are cached per picture, so a retrain with
-// another classifier, or a picture already checked there, is not looked
-// at again.
+// The ways the project's extension trains (its config's `training`): in
+// the browser, what the model looks at (a hand, the whole picture...) and a
+// classifier; on Colab, a CNN. Each landmark model loads once per page
+// (shared with the Capture and Annotate steps), and features are cached per
+// picture, so a retrain with another classifier, or a picture already
+// checked there, is not looked at again. The board may run only some of
+// the methods' models (its config's `aiModels`); the others stay in the
+// simulator, which the warning above the log says.
+const { methods, method, inBrowser, runsOnBoard } = useTrainingMethod()
 const browserBusy = ref(false)
 const browserStatus = ref('')
-const pipeline = computed(() => (workspaceStore.trainConfig?.pipeline === 'landmark' ? 'landmark' : 'cnn'))
-const isV831 = computed(() => workspaceStore.currentBoard?.id === 'kidbright-mai')
-const hasLandmarkModel = computed(() => workspaceStore.model?.type === 'json')
+const hasLandmarkModel = computed(() => workspaceStore.model?.type === LandmarkJson.typeTag)
 
 // The model names its classes with the labels it was trained on (in the
 // simulator and on the board as well). If labels were added, removed or
@@ -156,8 +158,8 @@ const modelDesigner = ref(null)
 const lossMatrix = ref(null)
 const accuracyMatrix = ref(null)
 
-const setPipeline = async kind => {
-  if (modelDesigner.value) await modelDesigner.value.usePipeline(kind)
+const setMethod = async next => {
+  if (modelDesigner.value) await modelDesigner.value.useMethod(next)
 }
 
 const log = msg => serverStore.messagesLog.push(`[${new Date().toLocaleString()}]: ${msg}`)
@@ -253,20 +255,12 @@ const trainInBrowser = async () => {
 }
 
 const train = async () => {
-  if (pipeline.value === 'landmark') return trainInBrowser()
+  if (inBrowser.value) return trainInBrowser()
   if (serverStore.isColabConnected) {
     if(modelDesigner.value){
       await modelDesigner.value.saveGraph()
     }
     serverStore.trainColab()
-  } else {
-    toast.error(t('train.shared.colabNotConnected'))
-  }
-}
-
-const test = async () => {
-  if (workspaceStore.isColabConnected) {
-    workspaceStore.test()
   } else {
     toast.error(t('train.shared.colabNotConnected'))
   }

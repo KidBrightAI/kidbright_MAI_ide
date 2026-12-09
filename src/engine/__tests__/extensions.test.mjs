@@ -1,0 +1,153 @@
+/* eslint-disable import/extensions -- Node ESM needs the extension */
+// The types of AI model and the boards are config files: these tests read
+// the real ones, so a typo in a config fails here and not in front of a class.
+// Run: npm run test:extensions
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import {
+  BLOCKS, DATASET, TRAINING,
+  boardRuns, currentMethod, defaultMethod, extensionById, landmarkFor, registerExtensions,
+  trainingMethodOf, trainingMethods, typesFor, whereItRuns,
+} from '../extensions.js'
+import { LANDMARK_KINDS } from '../landmarks/detectors.js'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+
+async function loadConfigs(dir, file) {
+  const out = []
+  for (const name of fs.readdirSync(path.join(ROOT, dir)).sort()) {
+    const p = path.join(ROOT, dir, name, file)
+    if (fs.existsSync(p)) out.push({ folder: name, config: (await import(pathToFileURL(p).href)).default })
+  }
+
+  return out
+}
+
+const extensions = await loadConfigs('extensions', 'config.js')
+const boards = await loadConfigs('boards', 'index.js')
+const byId = Object.fromEntries(extensions.map(e => [e.config.id, e.config]))
+const board = id => boards.find(b => b.config.id === id).config
+const V831 = board('kidbright-mai')
+const PLUS = board('kidbright-mai-plus')
+
+function localeHas(lang, key) {
+  const [ns, ...rest] = key.split('.')
+  const file = path.join(ROOT, 'src/locales', lang, `${ns}.json`)
+  let node = JSON.parse(fs.readFileSync(file, 'utf8'))
+  for (const part of rest) node = node?.[part]
+
+  return node !== undefined
+}
+
+function checkNames(where, config) {
+  for (const method of trainingMethods(config)) assert.ok(Object.values(TRAINING).includes(method), `${where}: training "${method}"`)
+  assert.ok(Object.values(DATASET).includes(config.dataset), `${where}: dataset "${config.dataset}"`)
+  assert.ok(Object.values(BLOCKS).includes(config.blocks), `${where}: blocks "${config.blocks}"`)
+  assert.equal(typeof config.web, 'boolean', `${where}: web`)
+  assert.ok(Number.isFinite(config.order), `${where}: order`)
+  if (trainingMethods(config).includes(TRAINING.BROWSER)) {
+    assert.ok(LANDMARK_KINDS.includes(config.landmark), `${where}: landmark "${config.landmark}"`)
+  }
+}
+
+function checkWords(where, config) {
+  assert.ok(config.title?.th && config.title?.en, `${where}: title in both languages`)
+  assert.ok(config.description?.th && config.description?.en, `${where}: description in both languages`)
+  if (!config.instructionsKey) return
+  for (const lang of ['th', 'en']) assert.ok(localeHas(lang, config.instructionsKey), `${where}: ${config.instructionsKey} in ${lang}`)
+}
+
+function checkFiles(where, config) {
+  for (const [name, file] of Object.entries({ ...config.components, ...config.instructions })) {
+    if (typeof file === 'string') assert.ok(fs.existsSync(path.join(ROOT, 'extensions', file)), `${where}: ${name} ${file}`)
+  }
+}
+
+test('every extension config names things the IDE knows', () => {
+  assert.ok(extensions.length >= 6)
+  const ids = extensions.map(e => e.config.id)
+  assert.equal(new Set(ids).size, ids.length, 'ids are unique')
+  for (const { folder, config } of extensions) {
+    const where = `extensions/${folder}/config.js`
+    checkNames(where, config)
+    checkWords(where, config)
+    checkFiles(where, config)
+  }
+})
+
+test('every board lists only types and methods that exist', () => {
+  for (const { folder, config } of boards) {
+    for (const [id, methods] of Object.entries(config.aiModels || {})) {
+      assert.ok(byId[id], `boards/${folder}: unknown type ${id}`)
+      for (const method of methods) {
+        assert.ok(trainingMethods(byId[id]).includes(method), `boards/${folder}: ${id} is not trained "${method}"`)
+      }
+    }
+  }
+})
+
+test('the model designer names the box for every kind a type looks at', () => {
+  for (const { config } of extensions) {
+    if (!config.landmark) continue
+    for (const lang of ['th', 'en']) assert.ok(localeHas(lang, `designer.node.looksAt.${config.landmark}`), `${config.id} in ${lang}`)
+  }
+})
+
+test('the new-model list follows the board', () => {
+  const all = extensions.map(e => e.config)
+  const plus = typesFor(PLUS, all).map(e => e.id)
+  const v831 = typesFor(V831, all).map(e => e.id)
+
+  // in the extensions' order, the pose types after image classification and detection
+  assert.deepEqual(plus, ['IMAGE_CLASSIFICATION', 'OBJECT_DETECTION', 'HAND_POSE', 'BODY_POSE', 'FACE_MESH', 'VOICE_CLASSIFICATION'])
+  assert.deepEqual(v831, plus, 'the V831 offers them too: the pose types run in the simulator')
+
+  assert.deepEqual(whereItRuns(byId.HAND_POSE, PLUS), { board: true, web: true })
+  assert.deepEqual(whereItRuns(byId.HAND_POSE, V831), { board: false, web: true })
+  assert.deepEqual(whereItRuns(byId.VOICE_CLASSIFICATION, V831), { board: true, web: false })
+
+  // a type that runs nowhere on a board is not offered
+  const nowhere = { id: 'NOWHERE', order: 1, web: false }
+  assert.deepEqual(typesFor(V831, [nowhere, byId.HAND_POSE]).map(e => e.id), ['HAND_POSE'])
+})
+
+test('a new project starts with a method its board runs', () => {
+  assert.equal(defaultMethod(byId.IMAGE_CLASSIFICATION, PLUS), TRAINING.COLAB)
+  assert.equal(defaultMethod(byId.IMAGE_CLASSIFICATION, V831), TRAINING.COLAB)
+  assert.equal(defaultMethod(byId.HAND_POSE, PLUS), TRAINING.BROWSER)
+  assert.equal(defaultMethod(byId.HAND_POSE, V831), TRAINING.BROWSER, 'the only method, for the simulator')
+  const onlyColab = { aiModels: { X: ['colab'] } }
+  assert.equal(defaultMethod({ id: 'X', training: ['browser', 'colab'] }, onlyColab), TRAINING.COLAB, 'the first one the board runs')
+  assert.equal(defaultMethod({ id: 'X', training: ['browser', 'colab'] }, V831), TRAINING.BROWSER, 'none runs on the board: the first')
+  assert.equal(defaultMethod({ id: 'X' }, V831), TRAINING.COLAB, 'no training field: Colab')
+
+  assert.equal(boardRuns(V831, byId.IMAGE_CLASSIFICATION, TRAINING.BROWSER), false)
+  assert.equal(boardRuns(PLUS, 'IMAGE_CLASSIFICATION', TRAINING.BROWSER), true)
+  assert.equal(boardRuns(null, byId.HAND_POSE), false)
+})
+
+test('the method in use comes from the designer, else from where the project starts', () => {
+  assert.equal(trainingMethodOf({}), null)
+  assert.equal(trainingMethodOf(null), null)
+  assert.equal(trainingMethodOf({ method: 'browser', landmark: 'hand' }), TRAINING.BROWSER)
+  assert.equal(trainingMethodOf({ pipeline: 'landmark', landmark: 'face' }), TRAINING.BROWSER, 'saved before methods had names')
+  assert.equal(trainingMethodOf({ modelType: 'resnet18' }), TRAINING.COLAB)
+
+  assert.equal(currentMethod({}, byId.HAND_POSE, V831), TRAINING.BROWSER)
+  assert.equal(currentMethod({ modelType: 'mobilenet-100' }, byId.IMAGE_CLASSIFICATION, PLUS), TRAINING.COLAB)
+
+  assert.equal(landmarkFor(byId.HAND_POSE, TRAINING.BROWSER), 'hand')
+  assert.equal(landmarkFor(byId.IMAGE_CLASSIFICATION, TRAINING.BROWSER), 'image')
+  assert.equal(landmarkFor(byId.IMAGE_CLASSIFICATION, TRAINING.COLAB), null)
+})
+
+test('code finds a type by its id', () => {
+  registerExtensions(extensions.map(e => e.config))
+  assert.equal(extensionById('FACE_MESH').landmark, 'face')
+  assert.equal(extensionById('NOPE'), null)
+  registerExtensions([])
+  assert.equal(extensionById('FACE_MESH'), null)
+})

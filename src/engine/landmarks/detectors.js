@@ -7,13 +7,6 @@ import { PoseDetector } from './pose.js'
 
 export const LANDMARK_KINDS = Object.freeze(['hand', 'face', 'body', 'image'])
 
-// ชนิด landmark ของโปรเจคจาก trainConfig ของ Designer หรือ null ถ้าใช้โมเดล CNN
-export function landmarkKindOf(trainConfig) {
-  if (!trainConfig || trainConfig.pipeline !== 'landmark') return null
-
-  return FEATURE_BY_LANDMARK[trainConfig.landmark] ? trainConfig.landmark : null
-}
-
 export function createDetector(kind, options = {}) {
   if (kind === 'body') return new PoseDetector(options)
   if (kind === 'image') return new ImageFeatureExtractor(options)

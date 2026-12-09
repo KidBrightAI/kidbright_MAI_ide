@@ -12,7 +12,13 @@
     "flatten": "เลเยอร์ Flatten",
     "maxPooling": "เลเยอร์ Max Pooling",
     "landmarkInput": "สิ่งที่โมเดลดู",
-    "featureClassifier": "วิธีจำแนก"
+    "featureClassifier": "วิธีจำแนก",
+    "looksAt": {
+      "image": "ดูทั้งภาพ",
+      "hand": "ดูท่ามือ (21 จุด)",
+      "face": "ดูใบหน้า (478 จุด)",
+      "body": "ดูท่าทางร่างกาย (17 จุด)"
+    }
   },
   "field": {
     "modelInput": "อินพุตโมเดล",
@@ -37,7 +43,6 @@
     "poolSize": "ขนาด pool",
     "validateMatrix": "เกณฑ์วัดผล",
     "saveMethod": "วิธีบันทึกโมเดล",
-    "landmark": "ดูจาก",
     "classifier": "ตัวจำแนก",
     "knnK": "เทียบกับกี่ภาพ",
     "knnMetric": "วัดความต่าง",
@@ -62,15 +67,11 @@
     "voiceCnnRecommended": "Voice CNN (แนะนำ)",
     "yolo11nSpeed": "YOLO 11n (เร็ว)",
     "yolo11sAccuracy": "YOLO 11s (แม่นยำ)",
-    "hand": "ท่ามือ (21 จุด)",
     "knn": "เทียบภาพที่คล้ายที่สุด (KNN)",
     "svc": "เส้นแบ่งกลุ่ม (SVC)",
     "mlp": "โครงข่ายประสาท (MLP)",
     "euclidean": "วัดความต่างแบบระยะห่าง",
-    "cosine": "วัดความต่างแบบมุม",
-    "face": "ใบหน้า (478 จุด)",
-    "body": "ท่าทางร่างกาย (17 จุด)",
-    "image": "ทั้งภาพ"
+    "cosine": "วัดความต่างแบบมุม"
   },
   "tools": {
     "reset": "เริ่มกราฟใหม่",

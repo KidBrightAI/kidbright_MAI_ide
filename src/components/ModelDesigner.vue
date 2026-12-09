@@ -48,6 +48,7 @@ import { FlattenNode } from "@/nodes/layers/flatten"
 import { MaxPooling2DNode } from "@/nodes/layers/maxpooling2d"
 import { LandmarkInputNode } from "@/nodes/inputs/landmark-input"
 import { FeatureClassifierNode } from "@/nodes/models/feature-classifier"
+import { currentMethod, TRAINING } from "@/engine/extensions"
 
 
 const workspaceStore = useWorkspaceStore()
@@ -71,7 +72,12 @@ nodeInterfaceTypes.addTypes([modelInput, modelOutput, modelLayer])
 
 //register custom node
 editor.registerNodeType(InputNode, { category: "Input" })
-editor.registerNodeType(LandmarkInputNode, { category: "Input" })
+// named after what the project's model looks at when trained in the browser
+const looksAt = workspaceStore.extension?.landmark
+editor.registerNodeType(LandmarkInputNode, {
+  category: "Input",
+  ...(looksAt ? { title: t(`designer.node.looksAt.${looksAt}`) } : {}),
+})
 editor.registerNodeType(OutputNode, { category: "Output" })
 editor.registerNodeType(ClassificationOutputNode, { category: "Output" })
 editor.registerNodeType(ObjectDetectionOutputNode, { category: "Output" })
@@ -105,7 +111,7 @@ const resetToDefault = ()=> {
   console.log("--- reset graph ---")
 
   //check props.graph is empty object
-  if(Object.keys(workspaceStore.defaultGraph).length !== 0){
+  if(Object.keys(workspaceStore.defaultGraph || {}).length !== 0){
     editor.load(workspaceStore.defaultGraph)
     refreshNodeTitles()
   }
@@ -177,10 +183,11 @@ const placeNode = (node, x, y) => {
   }
 }
 
-// Switch between the project's default graph (a CNN trained on the Colab
-// server) and landmarks + a classifier trained in the browser.
-const usePipeline = async kind => {
-  if (kind !== "landmark") {
+// Start the graph of a training method (src/engine/extensions.js): on
+// Colab, the extension's default graph (a CNN); in the browser, what the
+// model looks at and a classifier.
+const useMethod = async method => {
+  if (method !== TRAINING.BROWSER) {
     resetToDefault()
     await saveGraph()
 
@@ -199,12 +206,10 @@ const usePipeline = async kind => {
   await saveGraph()
 }
 
-// Start again in the method in use: the in-browser graph keeps its two
-// boxes, the Colab one goes back to the project's default graph.
-const resetCurrent = async () => {
-  if (workspaceStore.trainConfig?.pipeline === "landmark") await usePipeline("landmark")
-  else resetToDefault()
-}
+const methodInUse = () => currentMethod(workspaceStore.trainConfig, workspaceStore.extension, workspaceStore.currentBoard)
+
+// start again with the graph of the method in use
+const resetCurrent = () => useMethod(methodInUse())
 
 // the buttons over the graph; computing the settings only helps developers
 const tools = computed(() => [
@@ -220,12 +225,10 @@ const testCompute = async()=>{
 }
 
 onMounted(async () => {
-  //check if workspaceStore is empty then load default graph or if emty then load graph or do nothing
-  if (Object.keys(workspaceStore.graph).length === 0) {
-    if(Object.keys(workspaceStore.defaultGraph).length !== 0){
-      editor.load(workspaceStore.defaultGraph)
-      refreshNodeTitles()
-    }
+  // the saved graph, or a new project's first one: that of the method it
+  // starts with (a model type trained only in the browser has no default graph)
+  if (Object.keys(workspaceStore.graph || {}).length === 0) {
+    await useMethod(methodInUse())
   } else {
     editor.load(workspaceStore.graph)
     refreshNodeTitles()
@@ -258,14 +261,14 @@ onMounted(async () => {
 
 //watch workspaceStore.defaultGraph
 watch(() => workspaceStore.defaultGraph, (newVal, oldVal) => {
-  if (Object.keys(newVal).length !== 0) {
+  if (Object.keys(newVal || {}).length !== 0) {
     editor.load(newVal)
     refreshNodeTitles()
   }
 })
 
 defineExpose({
-  usePipeline,
+  useMethod,
   downloadGraph,
   uploadGraph,
   computeGraph,

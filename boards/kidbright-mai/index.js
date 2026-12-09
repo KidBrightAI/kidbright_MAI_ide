@@ -41,6 +41,18 @@ export default {
   ],
   autoCompletion: {},
 
+  // The types of AI model (extension ids, extensions/*/config.js) this board
+  // runs by itself, each with the training methods whose models it runs
+  // (src/engine/extensions.js). MaixPy3 on the V831 has no hand, face or body
+  // models and no ImageNet features, so a model trained in the browser
+  // (model.json) runs only in the simulator: hand pose, body pose and face
+  // mesh projects are tagged "on the web" only.
+  aiModels: {
+    IMAGE_CLASSIFICATION: ["colab"],
+    OBJECT_DETECTION: ["colab"],
+    VOICE_CLASSIFICATION: ["colab"],
+  },
+
   // V831 support matrix (what this board has been tested with):
   //   Image   — ResNet-18 (default) runs end-to-end at ~16.5 fps on the AWNN
   //             NPU: all regular Conv + ReLU, zero DepthwiseConv, so every

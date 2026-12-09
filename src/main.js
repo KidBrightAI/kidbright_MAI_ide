@@ -33,6 +33,7 @@ import { loadBoard, loadPlugin, parseExamples } from './engine/board'
 import StorageService from './engine/storage'
 import { randomId } from './engine/helper'
 import { setBoardContext } from './engine/board-node-options'
+import { registerExtensions } from './engine/extensions'
 import { reconcileWithBoard, reconcileTrainConfig } from './engine/graph-merge'
 
 loadFonts()
@@ -99,7 +100,18 @@ const extensionInstructions = import.meta.glob('extensions/*/Instructions/*.vue'
 let extensionList = []
 for (const path in extensions) {
   let extension = extensions[path].default
+
+  // An extension may use another's steps instead of shipping its own:
+  // `components: { Capture: "ImageClassification/Components/Capture.vue" }`
+  // in its config, paths as in `instructions` below. Its own folder wins.
+  const declaredComponents = extension.components || {}
   extension.components = {}
+  for (const [name, componentPath] of Object.entries(declaredComponents)) {
+    if (typeof componentPath !== 'string') continue
+    const matchedKey = Object.keys(extensionComponents).find(k => k.endsWith(`/${componentPath}`))
+    if (matchedKey) extension.components[name] = extensionComponents[matchedKey]
+    else console.warn(`[Extension Load] Could not find component ${componentPath}`)
+  }
 
   //find corresponding components
   for (const componentPath in extensionComponents) {
@@ -144,6 +156,7 @@ console.log("===== all extensions =====")
 console.log(extensionList)
 app.config.globalProperties.$extensions = extensionList
 app.provide('extensions', extensionList)
+registerExtensions(extensionList)
 
 //=========================================================//
 
@@ -323,7 +336,7 @@ if (!currentBoard) {
     }
     // Restore board-scoped node overrides so the designer renders
     // board-filtered dropdowns / defaults when the user navigates to /ai.
-    setBoardContext(workspaceStore.currentBoard, freshExtension.id)
+    setBoardContext(workspaceStore.currentBoard, freshExtension)
 
     // Migrate projects saved before the board declared modelDefaults/Options:
     // any persisted value that falls outside the board's current filter gets

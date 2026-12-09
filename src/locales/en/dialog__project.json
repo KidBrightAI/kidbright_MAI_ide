@@ -33,7 +33,11 @@
   "newModel": {
     "title": "Choose a model type for this project",
     "learningType": "Learning type",
-    "select": "Select Model"
+    "select": "Select Model",
+    "onBoard": "On the board",
+    "onWeb": "On the web",
+    "onBoardHint": "On the board: runs on {board}",
+    "onWebHint": "On the web: runs in the simulator on the web"
   },
   "newLabel": {
     "title": "Add New Label",

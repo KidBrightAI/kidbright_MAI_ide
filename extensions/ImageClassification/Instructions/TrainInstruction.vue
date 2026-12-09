@@ -1,22 +1,23 @@
 <script setup>
 import { Translation as I18nT } from 'vue-i18n'
-import { useWorkspaceStore } from '@/store/workspace'
+import { useInstructionText } from '@/composables/useInstructionText'
+import { useTrainingMethod } from '@/composables/useTrainingMethod'
 
-const workspaceStore = useWorkspaceStore()
+// shared by the extensions that classify pictures; each has its own words
+const say = useInstructionText('instructions.image')
 
-// The steps follow the training method picked in the toolbar of the Train
-// page: in the browser (pipeline "landmark", whole pictures included) or on Colab.
-const method = computed(() => (workspaceStore.trainConfig?.pipeline === 'landmark' ? 'browser' : 'colab'))
-const steps = computed(() => ['step1', 'step2', 'step3'].map(step => `instructions.image.train.${method.value}.${step}`))
+// the steps follow the training method in use (instructions.<x>.train.<method>)
+const { method } = useTrainingMethod()
+const steps = computed(() => ['step1', 'step2', 'step3'].map(step => say(`train.${method.value}.${step}`)))
 </script>
 
 <template>
   <div class="hint">
     <div class="main-hint txt">
       <p class="p-color font-weight-bold">
-        {{ $t('instructions.image.train.title') }}<br>{{ $t('instructions.image.train.subtitle') }}
+        {{ $t(say('train.title')) }}<br>{{ $t(say('train.subtitle')) }}
       </p>
-      <p>{{ $t('instructions.image.train.intro') }}</p>
+      <p>{{ $t(say('train.intro')) }}</p>
       <p
         v-for="keypath in steps"
         :key="keypath"

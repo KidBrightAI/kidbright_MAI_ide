@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { landmarkKindOf, lookAtDatasetImage } from '../detectors.js'
+import { lookAtDatasetImage } from '../detectors.js'
 import { extractFeatures, featureCacheKey } from '../detector.js'
 import { hand21Features } from '../features.js'
 import { skeletonLines, SKELETON, visiblePoints } from '../skeleton.js'
@@ -38,13 +38,6 @@ test('a picture checked in Capture is not looked at again when training', async 
   assert.equal(detects, 2, 'training used the cache')
   assert.equal(out.X.length, 1)
   assert.deepEqual(out.skipped, ['b'])
-})
-
-test('landmarkKindOf reads the designer config', () => {
-  assert.equal(landmarkKindOf({ pipeline: 'landmark', landmark: 'face' }), 'face')
-  assert.equal(landmarkKindOf({ pipeline: 'landmark', landmark: 'tail' }), null)
-  assert.equal(landmarkKindOf({ modelType: 'resnet18' }), null)
-  assert.equal(landmarkKindOf(null), null)
 })
 
 test('skeleton lines skip points the board reports as hidden', () => {

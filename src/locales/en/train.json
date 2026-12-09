@@ -12,7 +12,7 @@
   "method": {
     "browser": "Train in the browser",
     "colab": "Train on Colab",
-    "browserHint": "Fast and no setup, ready in a few seconds: for everyday pictures, hand poses, faces and body poses",
+    "browserHint": "Fast and no setup, ready in a few seconds: for everyday pictures",
     "colabHint": "Builds a whole model on Google Colab: takes longer, for specialised pictures unlike everyday photos"
   },
   "toolbar": {
@@ -37,7 +37,7 @@
     "noLabels": "Label some images first",
     "noLandmarks": "No {what} were found in any image",
     "failed": "Training failed: {error}",
-    "v831": "mAI (V831) runs models trained in the browser only in the simulator, so this model is not sent to the board",
+    "notOnBoard": "{board} cannot run models trained in the browser itself: this model works in the simulator on the web and is not sent to the board",
     "what": {
       "hand": "hands",
       "face": "faces",
