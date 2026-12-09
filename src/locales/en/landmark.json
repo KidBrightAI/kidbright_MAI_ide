@@ -2,7 +2,8 @@
   "found": {
     "hand": "Hand found",
     "face": "Face found",
-    "body": "Person found"
+    "body": "Person found",
+    "image": "Image features ready"
   },
   "missing": "No {what} found: this picture will be left out of training",
   "looking": "Looking for {what}…",

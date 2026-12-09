@@ -8,7 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { predict, trainClassifier } from '../index.js'
 import { createRandom, gaussian } from '../math.js'
-import { face97Features, hand21Features, pose17Features } from '../../landmarks/features.js'
+import { face97Features, hand21Features, mbv2Features, pose17Features } from '../../landmarks/features.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const GESTURES = ['fist', 'open', 'point']
@@ -78,7 +78,7 @@ function build() {
     return { features: x, expected }
   })
 
-  return { note: 'made by make-parity-fixture.mjs; JavaScript is the reference', features, models, cases, ...faceAndPose() }
+  return { note: 'made by make-parity-fixture.mjs; JavaScript is the reference', features, models, cases, ...faceAndPose(), image: imageCases() }
 }
 
 // a face: 478 points on an ellipse with noise, tilted, scaled and moved
@@ -117,6 +117,29 @@ function faceAndPose() {
     .map(p => ({ points: p, expected: pose17Features(p) }))
 
   return { face, pose }
+}
+
+// whole-image features (transfer learning): MobileNetV2 values are ReLU6 outputs averaged over the picture, so 0 to 6.
+// Its own random stream, so the cases above stay as they were. A linear SVC checks predictions on 1280 features.
+function imageCases() {
+  const rand = createRandom(9001)
+  const vector = odd => Array.from({ length: 1280 }, (_, i) => Math.round((rand() * 3 + (i % 2 === odd ? 2 : 0)) * 1000) / 1000)
+  const features = [vector(0), vector(1), new Array(1280).fill(0)].map(values => ({ values, expected: mbv2Features(values) }))
+  const X = []
+  const y = []
+  for (let k = 0; k < 6; k++) {
+    X.push(mbv2Features(vector(k % 2)))
+    y.push(k % 2)
+  }
+  const feature = { type: 'mbv2_1280', dim: 1280, landmark: 'image' }
+  const model = trainClassifier({ kind: 'svc', X, y, labels: ['even', 'odd'], options: { C: 1 }, feature, seed: 5 }).model
+  const cases = [vector(0), vector(1)].map(values => {
+    const r = predict(model, mbv2Features(values))
+
+    return { values, expected: { class_id: r.class_id, label: r.label, probability: r.probability } }
+  })
+
+  return { features, model, cases }
 }
 
 const fixture = build()

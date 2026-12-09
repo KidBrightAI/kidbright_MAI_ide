@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { predict } from '../index.js'
-import { face97Features, hand21Features, pose17Features } from '../../landmarks/features.js'
+import { computeFeatures, face97Features, hand21Features, mbv2Features, pose17Features } from '../../landmarks/features.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const fx = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures-parity.json'), 'utf8'))
@@ -45,4 +45,13 @@ test('face and body features still match the fixture, including degenerate cases
   assert.ok(fx.pose.at(-1).expected.every(v => v === 0), 'nobody visible: all zeros')
   assert.equal(fx.face[0].expected.length, 194)
   assert.equal(fx.pose[0].expected.length, 51)
+})
+
+test('whole-image features and their classifier still match the fixture', () => {
+  for (const { values, expected } of fx.image.features) assert.deepEqual(asJson(mbv2Features(values)), expected)
+  assert.ok(fx.image.features.at(-1).expected.every(v => v === 0), 'an all-zero feature stays zero')
+  for (const { values, expected } of fx.image.cases) {
+    const r = predict(fx.image.model, computeFeatures('mbv2_1280', values))
+    assert.deepEqual({ class_id: r.class_id, label: r.label, probability: r.probability }, expected)
+  }
 })

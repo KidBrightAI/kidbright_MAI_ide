@@ -30,7 +30,16 @@ class ParityTest(unittest.TestCase):
             self.assertEqual(lc.face97_features(case['points']), case['expected'])
         for case in FX['pose']:
             self.assertEqual(lc.pose17_features(case['points']), case['expected'])
-        self.assertEqual(lc.FEATURE_DIMS, {'hand21': 40, 'face97': 194, 'pose17': 51})
+        self.assertEqual(lc.FEATURE_DIMS, {'hand21': 40, 'face97': 194, 'pose17': 51, 'mbv2_1280': 1280})
+
+    def test_whole_image_features_and_predictions_match_javascript(self):
+        for case in FX['image']['features']:
+            self.assertEqual(lc.mbv2_features(case['values']), case['expected'])
+        for case in FX['image']['cases']:
+            got = lc.predict(FX['image']['model'], lc.compute_features('mbv2_1280', case['values']))
+            self.assertEqual(got['class_id'], case['expected']['class_id'])
+            self.assertEqual(got['label'], case['expected']['label'])
+            self.assertAlmostEqual(got['probability'], case['expected']['probability'], places=12)
 
     def test_predictions_match_javascript(self):
         for case in FX['cases']:

@@ -14,7 +14,7 @@ export const FACE_POINTS = Object.freeze([
 ].join(' ').split(' ').map(Number))
 
 // ชนิด landmark ในโหนดของ Designer → ชนิด feature
-export const FEATURE_BY_LANDMARK = Object.freeze({ hand: 'hand21', face: 'face97', body: 'pose17' })
+export const FEATURE_BY_LANDMARK = Object.freeze({ hand: 'hand21', face: 'face97', body: 'pose17', image: 'mbv2_1280' })
 
 export const FEATURE_SPECS = Object.freeze({
   // 21 จุดของมือแบบ MediaPipe: 0 ข้อมือ, 5 โคนนิ้วชี้, 17 โคนนิ้วก้อย
@@ -25,6 +25,9 @@ export const FEATURE_SPECS = Object.freeze({
 
   // 17 จุดแบบ COCO ของ YOLO11-pose: 5 6 ไหล่, 11 12 สะโพก จุดที่มองไม่เห็นเป็น -1 แบบบนบอร์ด
   pose17: Object.freeze({ landmark: 'body', points: 17, dim: 51 }),
+
+  // ทั้งภาพ: 1280 ค่าจาก MobileNetV2 (ImageNet) ที่ตัดชั้นท้าย (image-features.js)
+  mbv2_1280: Object.freeze({ landmark: 'image', points: 1280, dim: 1280 }),
 })
 
 /**
@@ -155,9 +158,24 @@ export function pose17Features(points) {
   return out
 }
 
+/**
+ * ทั้งภาพ: feature 1280 ค่าของ MobileNetV2 หารด้วยความยาวของเวกเตอร์ (L2) ให้ตัวจำแนกดูแค่ทิศของ feature
+ * ไม่ขึ้นกับขนาดโดยรวมของค่า ซึ่งต่างกันได้ระหว่างโมเดล float ในเบราว์เซอร์กับ int8 บนบอร์ด
+ */
+export function mbv2Features(values) {
+  let sum = 0
+  for (let i = 0; i < values.length; i++) sum += values[i] * values[i]
+  const norm = Math.sqrt(sum)
+  const out = new Array(values.length)
+  for (let i = 0; i < values.length; i++) out[i] = norm > 0 ? values[i] / norm : 0
+
+  return out
+}
+
 export function computeFeatures(type, points) {
   if (type === 'hand21') return hand21Features(points)
   if (type === 'face97') return face97Features(points)
   if (type === 'pose17') return pose17Features(points)
+  if (type === 'mbv2_1280') return mbv2Features(points)
   throw new Error(`unknown feature type "${type}"`)
 }

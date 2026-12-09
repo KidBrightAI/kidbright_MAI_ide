@@ -69,6 +69,7 @@
     "euclidean": "ระยะตรง (Euclidean)",
     "cosine": "มุม (Cosine)",
     "face": "หน้า (478 จุด)",
-    "body": "ร่างกาย (17 จุด)"
+    "body": "ร่างกาย (17 จุด)",
+    "image": "ทั้งภาพ (MobileNetV2 จาก ImageNet)"
   }
 }

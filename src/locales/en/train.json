@@ -37,7 +37,8 @@
     "what": {
       "hand": "hands",
       "face": "faces",
-      "body": "people"
+      "body": "people",
+      "image": "image features"
     },
     "try": "Try the model",
     "unreadable": "Pictures that could not be opened: {count} ({error}), left out of training",

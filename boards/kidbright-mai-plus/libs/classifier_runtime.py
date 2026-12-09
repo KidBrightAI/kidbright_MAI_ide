@@ -13,6 +13,9 @@ features and arithmetic as the IDE:
 - hand: hand_landmarks.mud (MaixPy firmware 4.9.3 or later)
 - face: yolov8n_face.mud + face_landmarks.mud (MaixPy 4.10.0 or later)
 - body: yolo11n_pose.mud
+- image (whole image, transfer learning): mobilenet_v2_no_top.mud, the
+  ImageNet MobileNetV2 without its last layer that MaixPy's
+  nn.SelfLearnClassifier uses; its 1280 features feed the classifier
 """
 import os
 
@@ -67,7 +70,24 @@ class _Body:
         return [(pts[i * 2], pts[i * 2 + 1]) for i in range(17)]
 
 
-FINDERS = {"hand": _Hand, "face": _Face, "body": _Body}
+class _Image:
+    # Same input as nn.SelfLearnClassifier in MaixCDK
+    # (maix_nn_self_learn_classifier.hpp): ImageNet mean and scale, FIT_COVER.
+    MEAN = [123.675, 116.28, 103.53]
+    SCALE = [0.017124753831663668, 0.01750700280112045, 0.017429193899782137]
+
+    def __init__(self):
+        from maix import image
+        self._fit = image.Fit.FIT_COVER
+        self._net = nn.NN(model=f"{MAIXPY_MODELS}/mobilenet_v2_no_top.mud")
+
+    def __call__(self, img):
+        outs = self._net.forward_image(img, self.MEAN, self.SCALE, self._fit)
+        # one output: the 1280 features of the whole picture
+        return list(outs[outs.keys()[0]].to_float_list())
+
+
+FINDERS = {"hand": _Hand, "face": _Face, "body": _Body, "image": _Image}
 
 # The MaixPy models each kind needs, and the firmware that first has them
 # where the MaixPy docs say (hand_landmarks.md, face_landmarks.md).
@@ -75,6 +95,7 @@ NEEDED = {
     "hand": (("hand_landmarks.mud",), "4.9.3"),
     "face": (("yolov8n_face.mud", "face_landmarks.mud"), "4.10.0"),
     "body": (("yolo11n_pose.mud",), None),
+    "image": (("mobilenet_v2_no_top.mud",), None),
 }
 
 

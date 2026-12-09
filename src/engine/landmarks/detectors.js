@@ -1,10 +1,11 @@
 /* eslint-disable import/extensions -- Node ESM needs the extension */
-// ตัวหา landmark ตามชนิด: มือและหน้าใช้ MediaPipe ร่างกายใช้ YOLO11n-pose
+// ตัวหา landmark ตามชนิด: มือและหน้าใช้ MediaPipe ร่างกายใช้ YOLO11n-pose ทั้งภาพใช้ MobileNetV2 (feature ของทั้งภาพ)
 import { bestObject, featureCacheKey, LandmarkDetector } from './detector.js'
 import { computeFeatures, FEATURE_BY_LANDMARK } from './features.js'
+import { ImageFeatureExtractor } from './image-features.js'
 import { PoseDetector } from './pose.js'
 
-export const LANDMARK_KINDS = Object.freeze(['hand', 'face', 'body'])
+export const LANDMARK_KINDS = Object.freeze(['hand', 'face', 'body', 'image'])
 
 // ชนิด landmark ของโปรเจคจาก trainConfig ของ Designer หรือ null ถ้าใช้โมเดล CNN
 export function landmarkKindOf(trainConfig) {
@@ -15,6 +16,7 @@ export function landmarkKindOf(trainConfig) {
 
 export function createDetector(kind, options = {}) {
   if (kind === 'body') return new PoseDetector(options)
+  if (kind === 'image') return new ImageFeatureExtractor(options)
 
   return new LandmarkDetector(options)
 }

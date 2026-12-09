@@ -99,8 +99,42 @@ class FakeYOLO11:
         return FakeYOLO11.people
 
 
+class FakeTensor:
+    def __init__(self, values):
+        self.values = values
+
+    def to_float_list(self):
+        return list(self.values)
+
+
+class FakeTensors:
+    def __init__(self, values):
+        self._t = {'feature': FakeTensor(values)}
+
+    def keys(self):
+        return list(self._t)
+
+    def __getitem__(self, key):
+        return self._t[key]
+
+
+class FakeNN:
+    """maix.nn.NN: forward_image returns the features set in FakeNN.features"""
+    features = []
+    calls = []
+
+    def __init__(self, model, dual_buff=False):
+        self.model = model
+
+    def forward_image(self, img, mean=None, scale=None, fit=None, *args):
+        FakeNN.calls.append((mean, scale, fit))
+        return FakeTensors(FakeNN.features)
+
+
 maix = types.ModuleType('maix')
-maix.nn = types.SimpleNamespace(HandLandmarks=FakeHandLandmarks, Classifier=FakeClassifier, YOLOv8=FakeYOLOv8, FaceLandmarks=FakeFaceLandmarks, YOLO11=FakeYOLO11)
+maix.nn = types.SimpleNamespace(HandLandmarks=FakeHandLandmarks, Classifier=FakeClassifier, YOLOv8=FakeYOLOv8, FaceLandmarks=FakeFaceLandmarks, YOLO11=FakeYOLO11, NN=FakeNN)
+maix.image = types.SimpleNamespace(Fit=types.SimpleNamespace(FIT_COVER='cover', FIT_CONTAIN='contain', FIT_FILL='fill'))
+sys.modules['maix.image'] = maix.image
 sys.modules['maix'] = maix
 
 import classifier_runtime as cr  # noqa: E402
@@ -112,7 +146,7 @@ class LandmarkPathTest(unittest.TestCase):
         cr.MODEL_DIR = self.tmp.name
         # MaixPy's own models in /root/models, as on a board with recent firmware
         self._exists = os.path.exists
-        self.firmware = {'hand_landmarks.mud', 'yolov8n_face.mud', 'face_landmarks.mud', 'yolo11n_pose.mud'}
+        self.firmware = {'hand_landmarks.mud', 'yolov8n_face.mud', 'face_landmarks.mud', 'yolo11n_pose.mud', 'mobilenet_v2_no_top.mud'}
         cr.os.path.exists = lambda p: (p.startswith('/root/models/') and p.rsplit('/', 1)[1] in self.firmware) or self._exists(p)
         FakeHandLandmarks.hands = []
         FakeHandLandmarks.calls = []
@@ -193,6 +227,26 @@ class LandmarkPathTest(unittest.TestCase):
         self.assertEqual(FakeYOLO11.calls[-1], {'conf_th': 0.5, 'iou_th': 0.45, 'keypoint_th': 0.5})
         FakeYOLO11.people = []
         self.assertEqual(clf.classify(object())['label'], 'None')
+
+    def test_whole_image_models_use_mobilenet_v2_features(self):
+        img = FX['image']
+        self.save('img.json', img['model'])
+        clf = cr.Classifier('img', ['even', 'odd'])
+        self.assertEqual(clf._landmarks._find._net.model, '/root/models/mobilenet_v2_no_top.mud')
+        for case in img['cases']:
+            FakeNN.features = case['values']
+            got = clf.classify('frame')
+            self.assertEqual(got['label'], case['expected']['label'])
+            self.assertEqual(got['class_id'], case['expected']['class_id'])
+            self.assertAlmostEqual(got['probability'], case['expected']['probability'], places=12)
+        # the same input as nn.SelfLearnClassifier: ImageNet mean and scale, centre crop
+        mean, scale, fit = FakeNN.calls[-1]
+        self.assertEqual(mean, [123.675, 116.28, 103.53])
+        self.assertEqual(fit, 'cover')
+        self.firmware.discard('mobilenet_v2_no_top.mud')
+        with self.assertRaises(RuntimeError) as ctx:
+            cr.Classifier('img', ['even', 'odd'])
+        self.assertIn('mobilenet_v2_no_top.mud', str(ctx.exception))
 
     def test_mud_models_keep_the_npu_path(self):
         clf = cr.Classifier('xyz', ['a', 'b'])

@@ -69,6 +69,7 @@
     "euclidean": "Euclidean",
     "cosine": "Cosine",
     "face": "Face (478 points)",
-    "body": "Body (17 points)"
+    "body": "Body (17 points)",
+    "image": "Whole image (MobileNetV2, ImageNet)"
   }
 }

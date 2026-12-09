@@ -19,7 +19,7 @@ FACE_POINTS = (
     276, 283, 282, 295, 285, 300, 293, 334, 296, 336,
     1, 10, 152, 234, 454,
 )
-FEATURE_DIMS = {'hand21': 40, 'face97': len(FACE_POINTS) * 2, 'pose17': 51}
+FEATURE_DIMS = {'hand21': 40, 'face97': len(FACE_POINTS) * 2, 'pose17': 51, 'mbv2_1280': 1280}
 
 
 # ------------------------------------------------------------------ feature
@@ -138,6 +138,15 @@ def pose17_features(points):
     return out
 
 
+def mbv2_features(values):
+    """ทั้งภาพ: feature 1280 ค่าของ MobileNetV2 หารด้วยความยาวเวกเตอร์ (L2) เหมือน mbv2Features ใน IDE"""
+    total = 0.0
+    for v in values:
+        total += v * v
+    norm = math.sqrt(total)
+    return [(v / norm) if norm > 0 else 0.0 for v in values]
+
+
 def compute_features(kind, points):
     if kind == 'hand21':
         return hand21_features(points)
@@ -145,6 +154,8 @@ def compute_features(kind, points):
         return face97_features(points)
     if kind == 'pose17':
         return pose17_features(points)
+    if kind == 'mbv2_1280':
+        return mbv2_features(points)
     raise ValueError('unknown feature type %r' % kind)
 
 
