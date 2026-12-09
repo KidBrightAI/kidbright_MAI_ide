@@ -8,5 +8,6 @@
   "undock": "🗖 Full screen",
   "closeWindow": "Close the Simulator window",
   "uploading": "Uploading code to the Simulator...",
-  "uploaded": "Code uploaded to the Simulator"
+  "uploaded": "Code uploaded to the Simulator",
+  "noSimModel": "This project has no model for the simulator yet, so AI blocks give a fixed answer. Convert the model again to use it here."
 }

@@ -8,8 +8,13 @@
 // emits, so a student's Blockly program runs on either board without
 // source edits.
 
+// Sort the names, then quote them. The server numbers classes with
+// model_label.sort() on the bare names; sorting the quoted strings put
+// "cat 2" before "cat" (a space sorts before the closing quote), so the
+// board showed each of those two labels for the other class.
+// JSON.stringify also escapes quotes inside a label for Python.
 const _labelsList = () =>
-  workspaceStore.labels.map(lb => `"${lb.label}"`).sort().join(", ")
+  workspaceStore.labels.map(lb => String(lb.label)).sort().map(name => JSON.stringify(name)).join(", ")
 
 
 // ------------------------------------------------------------- image classify
@@ -31,7 +36,9 @@ python.pythonGenerator.forBlock['maix3_nn_classify_classify'] = function (block,
 
 python.pythonGenerator.forBlock['maix3_nn_classify_get_result'] = function (block, generator) {
   const data = block.getFieldValue('data')
-  const key = (data === 'class_id') ? 'class_id'
+
+  // the voice dropdown value is "class id" with a space (blocks_ai.js); accept both so saved projects keep working
+  const key = (data === 'class_id' || data === 'class id') ? 'class_id'
     : (data === 'probability') ? 'probability'
     : 'label'
   block.setOutput(true, key === 'label' ? 'String' : 'Number')
@@ -74,7 +81,9 @@ python.pythonGenerator.forBlock['maix3_nn_voice_classify'] = function (block, ge
 
 python.pythonGenerator.forBlock['maix3_nn_voice_get_result'] = function (block, generator) {
   const data = block.getFieldValue('data')
-  const key = (data === 'class_id') ? 'class_id'
+
+  // the voice dropdown value is "class id" with a space (blocks_ai.js); accept both so saved projects keep working
+  const key = (data === 'class_id' || data === 'class id') ? 'class_id'
     : (data === 'probability') ? 'probability'
     : 'label'
   block.setOutput(true, key === 'label' ? 'String' : 'Number')

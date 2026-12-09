@@ -5,6 +5,7 @@ import { useDatasetStore } from "./dataset"
 import { useServerStore } from "./server"
 
 import ProjectIOService from "@/services/ProjectIOService"
+import { saveSimModel } from "@/engine/model-formats"
 import { applyBoardDefaults } from "@/engine/graph-merge"
 import { setBoardContext } from "@/engine/board-node-options"
 
@@ -313,6 +314,19 @@ export const useWorkspaceStore = defineStore({
         }
       } finally {
         this.opening = false
+      }
+    },
+
+    // model.onnx for the KMV simulator; see src/engine/model-formats/sim-onnx.js
+    async importSimModel(blob) {
+      try {
+        await saveSimModel(this.$fs, this.id, blob)
+
+        return true
+      } catch (e) {
+        console.warn("simulator model not saved", e)
+
+        return false
       }
     },
     async importModelFromBlob(Format, blobs) {

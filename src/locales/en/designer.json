@@ -10,7 +10,9 @@
     "conv2d": "Convolutional Layer",
     "dense": "Dense Layer",
     "flatten": "Flatten Layer",
-    "maxPooling": "Max Pooling Layer"
+    "maxPooling": "Max Pooling Layer",
+    "landmarkInput": "Landmarks",
+    "featureClassifier": "Classifier (trains in the browser)"
   },
   "field": {
     "modelInput": "Model Input",
@@ -34,7 +36,15 @@
     "padding": "Padding",
     "poolSize": "Pool Size",
     "validateMatrix": "Validate Matrix",
-    "saveMethod": "Save Method"
+    "saveMethod": "Save Method",
+    "landmark": "Landmarks",
+    "classifier": "Classifier",
+    "knnK": "k (KNN)",
+    "knnMetric": "Distance (KNN)",
+    "svcC": "C (SVC)",
+    "mlpHidden": "Hidden units (MLP)",
+    "mlpEpochs": "Epochs (MLP)",
+    "mlpLearningRate": "Learning rate (MLP)"
   },
   "option": {
     "validationAccuracy": "Validation Accuracy",
@@ -51,6 +61,14 @@
     "false": "False",
     "voiceCnnRecommended": "Voice CNN (Recommended)",
     "yolo11nSpeed": "YOLO 11n (Speed)",
-    "yolo11sAccuracy": "YOLO 11s (Accuracy)"
+    "yolo11sAccuracy": "YOLO 11s (Accuracy)",
+    "hand": "Hand (21 points)",
+    "knn": "KNN",
+    "svc": "SVC (linear)",
+    "mlp": "MLP (neural network)",
+    "euclidean": "Euclidean",
+    "cosine": "Cosine",
+    "face": "Face (478 points)",
+    "body": "Body (17 points)"
   }
 }

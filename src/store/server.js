@@ -7,7 +7,7 @@ import { useWorkspaceStore } from "./workspace"
 import axios from 'axios'
 import { toast } from "vue3-toastify"
 import { t } from "@/plugins/i18n"
-import { pickFor } from "@/engine/model-formats"
+import { downloadSimModel, pickFor, simModelSupported } from "@/engine/model-formats"
 
 export const useServerStore = defineStore({
   id: "server",
@@ -235,6 +235,12 @@ export const useServerStore = defineStore({
 
           await workspaceStore.importModelFromBlob(Format, blobs)
           toast.success(t("server.modelDownloaded"))
+
+          // The fp32 model for the KMV simulator follows in the background,
+          // so the board model is usable without waiting for it.
+          if (simModelSupported(workspaceStore.projectType)) {
+            this.fetchSimModel(workspaceStore).catch(e => console.warn("simulator model download failed", e))
+          }
         } else {
           toast.error(t("server.convertFailed"))
         }
@@ -244,6 +250,17 @@ export const useServerStore = defineStore({
       } finally {
         console.log("==================CONVERT AND DOWNLOAD DONE=================")
       }
+    },
+    async fetchSimModel(workspaceStore) {
+      const projectId = workspaceStore.id
+      const blob = await downloadSimModel(axios, this.serverUrl, projectId)
+
+      // older servers have no model.onnx; the user may also have switched project meanwhile
+      if (!blob || workspaceStore.id !== projectId) return false
+      const saved = await workspaceStore.importSimModel(blob)
+      if (saved) toast.success(t("server.simModelDownloaded"))
+
+      return saved
     },
     async downloadModel() {
       try {

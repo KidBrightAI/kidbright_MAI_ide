@@ -39,6 +39,10 @@ export default defineConfig({
       },
       imports: ['vue', 'vue-router', '@vueuse/core', 'vue-i18n', 'pinia'],
       vueTemplate: true,
+
+      // src/static (KMV) เป็นสคริปต์ธรรมดาที่ไม่ใช่ module ถ้าโดนฉีด import หน้าซิมจะพังตอน dev
+      // ค่าเริ่มต้นของ plugin คือสองตัวแรก
+      exclude: [/[\\/]node_modules[\\/]/, /[\\/]\.git[\\/]/, /[\\/]src[\\/]static[\\/]/],
     }),
     DefineOptions(),
     AsyncComponentLoader(),

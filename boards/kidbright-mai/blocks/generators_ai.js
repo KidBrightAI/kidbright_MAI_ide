@@ -8,8 +8,13 @@
 // hardcoded Python strings in here. The classify/yolo result shape is the
 // same as on kidbright-mai-plus so block-side code is portable across boards.
 
+// Sort the names, then quote them. The server numbers classes with
+// model_label.sort() on the bare names; sorting the quoted strings put
+// "cat 2" before "cat" (a space sorts before the closing quote), so the
+// board showed each of those two labels for the other class.
+// JSON.stringify also escapes quotes inside a label for Python.
 const _labelsList = () =>
-  workspaceStore.labels.map(lb => `"${lb.label}"`).sort().join(", ")
+  workspaceStore.labels.map(lb => String(lb.label)).sort().map(name => JSON.stringify(name)).join(", ")
 
 
 // ------------------------------------------------------------- image classify
@@ -31,7 +36,9 @@ python.pythonGenerator.forBlock['maix3_nn_classify_classify'] = function (block,
 
 python.pythonGenerator.forBlock['maix3_nn_classify_get_result'] = function (block, generator) {
   const data = block.getFieldValue('data')
-  const key = (data === 'class_id') ? 'class_id'
+
+  // the dropdown value is "class id" with a space (blocks_ai.js); accept both so saved projects keep working
+  const key = (data === 'class_id' || data === 'class id') ? 'class_id'
     : (data === 'probability') ? 'probability'
     : 'label'
   block.setOutput(true, key === 'label' ? 'String' : 'Number')
@@ -75,7 +82,7 @@ python.pythonGenerator.forBlock['maix3_nn_voice_get_result'] = function (block, 
   const data = block.getFieldValue('data')
   // voice_cpu_infer.Model.classify() returns dict with "label" / "index" / "prob"
   // — translate the block dropdown to that schema.
-  const key = (data === 'class_id') ? 'index'
+  const key = (data === 'class_id' || data === 'class id') ? 'index'
     : (data === 'probability') ? 'prob'
     : 'label'
   block.setOutput(true, key === 'label' ? 'String' : 'Number')

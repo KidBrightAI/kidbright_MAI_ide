@@ -4,11 +4,13 @@
     "scripts": {
         "dev": "npm run build:icons && vite --host",
         "build": "cross-env NODE_OPTIONS=--max-old-space-size=4096 npm run build:icons && vite build && npm run copy",
-        "copy": "copyfiles -V -u 1 \"boards/**/*\" dist/boards && copyfiles -V -u 1 \"plugins/**/*\" dist/plugins && copyfiles -V -u 1 \"extensions/**/*\" dist/extensions && copyfiles -V \"src/static/KMV/**/*\" dist",
+        "copy": "copyfiles -V -u 1 \"boards/**/*\" dist/boards && copyfiles -V -u 1 \"plugins/**/*\" dist/plugins && copyfiles -V -u 1 \"extensions/**/*\" dist/extensions && copyfiles -V \"src/static/**/*\" dist",
         "preview": "vite preview --port 5050",
         "lint": "eslint . -c .eslintrc.js --fix --ext .ts,.js,.vue,.tsx,.jsx",
         "build:icons": "node src/@iconify/build-icons.js",
-        "i18n:check": "node scripts/i18n-check.mjs"
+        "i18n:check": "node scripts/i18n-check.mjs",
+        "test:kmv": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/kmv/__tests__/*.test.mjs",
+        "test:ml": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/engine/classifiers/__tests__/*.test.mjs src/engine/landmarks/__tests__/*.test.mjs && python3 -B src/engine/classifiers/__tests__/test_landmark_classifier.py && python3 -B src/engine/classifiers/__tests__/test_classifier_runtime.py"
     },
     "dependencies": {
         "@casl/ability": "^6.2.0",

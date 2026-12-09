@@ -49,6 +49,8 @@ import { Conv2dNode } from "@/nodes/layers/conv2d"
 import { DenseNode } from "@/nodes/layers/dense"
 import { FlattenNode } from "@/nodes/layers/flatten"
 import { MaxPooling2DNode } from "@/nodes/layers/maxpooling2d"
+import { LandmarkInputNode } from "@/nodes/inputs/landmark-input"
+import { FeatureClassifierNode } from "@/nodes/models/feature-classifier"
 
 
 const workspaceStore = useWorkspaceStore()
@@ -71,6 +73,7 @@ nodeInterfaceTypes.addTypes([modelInput, modelOutput, modelLayer])
 
 //register custom node
 editor.registerNodeType(InputNode, { category: "Input" })
+editor.registerNodeType(LandmarkInputNode, { category: "Input" })
 editor.registerNodeType(OutputNode, { category: "Output" })
 editor.registerNodeType(ClassificationOutputNode, { category: "Output" })
 editor.registerNodeType(ObjectDetectionOutputNode, { category: "Output" })
@@ -79,6 +82,7 @@ editor.registerNodeType(ObjectDetectionOutputNode, { category: "Output" })
 editor.registerNodeType(ImageClassificationNode, { category: "Model" })
 editor.registerNodeType(YoloNode, { category: "Model" })
 editor.registerNodeType(VoiceClassifyNode, { category: "Model" })
+editor.registerNodeType(FeatureClassifierNode, { category: "Model" })
 
 editor.registerNodeType(Conv2dNode, { category: "Layer" })
 editor.registerNodeType(DenseNode, { category: "Layer" })
@@ -150,11 +154,51 @@ const uploadGraph = () => {
   }
   input.click()
 }
-const saveGraph = async() => {
-  const graph = editor.save()
-  workspaceStore.graph = graph
-  let trainConfig = await computeGraph()
-  workspaceStore.trainConfig = trainConfig
+
+// Graph events can start several saves at once (replacing the nodes of a
+// pipeline fires one per node and connection). Run them one after another,
+// so the config of the last graph is the one that stays.
+let saving = Promise.resolve()
+const saveGraph = () => {
+  saving = saving.then(async () => {
+    const graph = editor.save()
+    workspaceStore.graph = graph
+    workspaceStore.trainConfig = await computeGraph()
+  }).catch(e => console.error("[designer] saving the graph failed", e))
+
+  return saving
+}
+
+// the renderer gives added nodes a position object; keep it reactive when there is one
+const placeNode = (node, x, y) => {
+  if (node.position) {
+    node.position.x = x
+    node.position.y = y
+  } else {
+    node.position = { x, y }
+  }
+}
+
+// Switch between the project's default graph (a CNN trained on the Colab
+// server) and landmarks + a classifier trained in the browser.
+const usePipeline = async kind => {
+  if (kind !== "landmark") {
+    resetToDefault()
+    await saveGraph()
+
+    return
+  }
+  const graph = editor.graph
+  for (const node of [...graph.nodes]) graph.removeNode(node)
+  const input = new LandmarkInputNode()
+  const classifier = new FeatureClassifierNode()
+  graph.addNode(input)
+  graph.addNode(classifier)
+  placeNode(input, 40, 220)
+  placeNode(classifier, 420, 140)
+  graph.addConnection(input.outputs.result, classifier.inputs.modelInput)
+  refreshNodeTitles()
+  await saveGraph()
 }
 
 const testCompute = async()=>{
@@ -208,6 +252,7 @@ watch(() => workspaceStore.defaultGraph, (newVal, oldVal) => {
 })
 
 defineExpose({
+  usePipeline,
   downloadGraph,
   uploadGraph,
   computeGraph,

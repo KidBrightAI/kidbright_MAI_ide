@@ -1,5 +1,6 @@
 import { md5 } from "hash-wasm"
 import { BOARD_MODEL_DIR } from "@/engine/board-paths"
+import { SIM_EXT } from "./sim-onnx"
 
 /**
  * Base class for a model "file format" — i.e. the concrete set of files
@@ -72,6 +73,9 @@ export default class ModelFormat {
     for (const FormatCls of ALL_FORMATS) {
       for (const f of FormatCls.files) staleExts.add(f.ext)
     }
+
+    // the simulator's model.onnx belongs to the previous model as well
+    staleExts.add(SIM_EXT)
     for (const ext of staleExts) {
       try {
         await fs.removeFile(`${projectId}/model.${ext}`)

@@ -16,5 +16,31 @@
     "train": "เทรน",
     "terminate": "หยุดเทรน",
     "test": "ทดสอบ"
+  },
+  "browser": {
+    "pipelineCnn": "ทั้งภาพ (CNN บน Colab)",
+    "pipelineLandmark": "จุดสำคัญ (เทรนในเบราว์เซอร์)",
+    "train": "เทรนในเบราว์เซอร์",
+    "loading": "กำลังโหลดโมเดลหาจุดสำคัญ (ครั้งแรกใช้เวลาสักครู่)",
+    "extracting": "กำลังหา{what}ในภาพ {done}/{total}",
+    "training": "กำลังเทรน {classifier}",
+    "skipped": "ไม่เจอ{what}ใน {count} ภาพ จึงไม่ได้ใช้ภาพเหล่านี้",
+    "missingClass": "ไม่มีภาพที่ใช้ได้ของ: {labels}",
+    "result": "ความแม่นยำ: ชุดเทรน {train} ชุดทดสอบ {validation} ({correct}/{total})",
+    "perLabel": "{label}: ถูก {correct}/{total}",
+    "noValidation": "ความแม่นยำกับภาพที่ใช้เทรน: {train} (ไม่ได้กันภาพไว้ทดสอบ)",
+    "saved": "โมเดลพร้อมใช้: {kind} จาก {count} ภาพ",
+    "noLabels": "ติด label ให้ภาพก่อน",
+    "noLandmarks": "ไม่เจอ{what}ในภาพใดเลย",
+    "failed": "เทรนไม่สำเร็จ: {error}",
+    "v831": "บอร์ด mAI (V831) ไม่มีโมเดลหาจุดสำคัญ โมเดลนี้จึงใช้ได้เฉพาะในซิม และจะไม่ถูกส่งลงบอร์ด",
+    "what": {
+      "hand": "มือ",
+      "face": "หน้า",
+      "body": "คน"
+    },
+    "try": "ลองโมเดล",
+    "unreadable": "เปิดภาพไม่ได้ {count} ภาพ ({error}) จึงไม่ได้ใช้ภาพเหล่านี้",
+    "labelsChanged": "label เปลี่ยนไปหลังจากเทรนโมเดลนี้ โมเดลจึงยังตอบเป็น label เดิม ให้เทรนใหม่อีกครั้ง"
   }
 }

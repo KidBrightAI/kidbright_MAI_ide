@@ -5,6 +5,22 @@ import { usePluginStore } from "@/store/plugin"
 import { pickByType } from "@/engine/model-formats"
 import { appPath } from "@/engine/board-paths"
 
+// Landmark models from the designer (model.json) need a landmark model on
+// the board; MaixPy3 on mAI (V831) has none, so there they stay in the
+// simulator: such a model is never uploaded, and code that classifies with
+// it is refused with a message instead of failing on the board.
+const LANDMARK_BOARDLESS = new Set(["kidbright-mai"])
+
+function simOnlyModel() {
+  const workspaceStore = useWorkspaceStore()
+
+  return workspaceStore.model?.type === "json" && LANDMARK_BOARDLESS.has(workspaceStore.currentBoard?.id)
+}
+
+function usesClassifier(code) {
+  return /\bclassifier_runtime\b/.test(String(code || ""))
+}
+
 /**
  * Abstract base for board transport protocols.
  *
@@ -156,6 +172,11 @@ export default class BoardProtocol {
    * has fundamentally different semantics.
    */
   async upload(code, writeStartup = false, fs) {
+    if (simOnlyModel() && usesClassifier(code)) {
+      toast.error(t("model.simOnly"))
+
+      return false
+    }
     try {
       await this.beginBulkWrite()
       await this.interrupt()
@@ -182,7 +203,7 @@ export default class BoardProtocol {
   async uploadModelIfNeeded(fs) {
     const workspaceStore = useWorkspaceStore()
     const model = workspaceStore.model
-    if (!model) return
+    if (!model || simOnlyModel()) return
 
     const Format = pickByType(model.type)
     const blobs = await Format.readFromFS(fs, workspaceStore.id)

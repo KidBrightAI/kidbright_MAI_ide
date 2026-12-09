@@ -16,5 +16,31 @@
     "train": "Train",
     "terminate": "Terminate",
     "test": "Test"
+  },
+  "browser": {
+    "pipelineCnn": "Whole image (CNN on Colab)",
+    "pipelineLandmark": "Landmarks (in the browser)",
+    "train": "Train in browser",
+    "loading": "Loading the landmark model (the first time takes a while)",
+    "extracting": "Finding {what} {done}/{total}",
+    "training": "Training {classifier}",
+    "skipped": "Pictures with no {what} found: {count} (left out of training)",
+    "missingClass": "No usable images for: {labels}",
+    "result": "Accuracy: training {train}, validation {validation} ({correct}/{total})",
+    "perLabel": "{label}: {correct}/{total} correct",
+    "noValidation": "Accuracy on the training images: {train} (no images kept for validation)",
+    "saved": "Model ready: {kind} from {count} images",
+    "noLabels": "Label some images first",
+    "noLandmarks": "No {what} were found in any image",
+    "failed": "Training failed: {error}",
+    "v831": "mAI (V831) has no landmark models, so this model works only in the simulator and is not sent to the board",
+    "what": {
+      "hand": "hands",
+      "face": "faces",
+      "body": "people"
+    },
+    "try": "Try the model",
+    "unreadable": "Pictures that could not be opened: {count} ({error}), left out of training",
+    "labelsChanged": "The labels have changed since this model was trained, so it still answers with the old labels. Train it again."
   }
 }

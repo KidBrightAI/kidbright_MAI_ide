@@ -10,7 +10,9 @@
     "conv2d": "เลเยอร์ Convolution",
     "dense": "เลเยอร์ Dense",
     "flatten": "เลเยอร์ Flatten",
-    "maxPooling": "เลเยอร์ Max Pooling"
+    "maxPooling": "เลเยอร์ Max Pooling",
+    "landmarkInput": "จุดสำคัญ (Landmarks)",
+    "featureClassifier": "ตัวจำแนก (เทรนในเบราว์เซอร์)"
   },
   "field": {
     "modelInput": "อินพุตโมเดล",
@@ -34,7 +36,15 @@
     "padding": "ขอบ (padding)",
     "poolSize": "ขนาด pool",
     "validateMatrix": "เกณฑ์วัดผล",
-    "saveMethod": "วิธีบันทึกโมเดล"
+    "saveMethod": "วิธีบันทึกโมเดล",
+    "landmark": "จุดสำคัญของ",
+    "classifier": "ตัวจำแนก",
+    "knnK": "k (KNN)",
+    "knnMetric": "วิธีวัดระยะ (KNN)",
+    "svcC": "C (SVC)",
+    "mlpHidden": "จำนวนนิวรอน (MLP)",
+    "mlpEpochs": "จำนวนรอบ (MLP)",
+    "mlpLearningRate": "อัตราการเรียนรู้ (MLP)"
   },
   "option": {
     "validationAccuracy": "ความแม่นยำชุดทดสอบ",
@@ -51,6 +61,14 @@
     "false": "ไม่ใช่",
     "voiceCnnRecommended": "Voice CNN (แนะนำ)",
     "yolo11nSpeed": "YOLO 11n (เร็ว)",
-    "yolo11sAccuracy": "YOLO 11s (แม่นยำ)"
+    "yolo11sAccuracy": "YOLO 11s (แม่นยำ)",
+    "hand": "มือ (21 จุด)",
+    "knn": "KNN",
+    "svc": "SVC (เส้นตรง)",
+    "mlp": "MLP (โครงข่ายประสาท)",
+    "euclidean": "ระยะตรง (Euclidean)",
+    "cosine": "มุม (Cosine)",
+    "face": "หน้า (478 จุด)",
+    "body": "ร่างกาย (17 จุด)"
   }
 }
