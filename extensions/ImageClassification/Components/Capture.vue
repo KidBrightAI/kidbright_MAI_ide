@@ -44,13 +44,14 @@
           size="20"
         >
           <div class="side-panel">
-            <BoardConnectionStatus />
+            <BoardConnectionStatus :auto-connect="boardCamera" />
             <div class="capture-cluster">
               <ImageCapture
                 ref="camera"
                 source=""
                 @started="(_) => (cameraReady = true)"
-                @stoped="(_) => (cameraReady = false)"
+                @stopped="(_) => (cameraReady = false)"
+                @board-camera="(onBoard) => (boardCamera = onBoard)"
               />
               <div class="d-flex align-center justify-center flex-wrap">
                 <img
@@ -103,6 +104,9 @@ const { landmark: landmarkKind } = useTrainingMethod()
 const current = ref([])
 const cameraReady = ref(false)
 const camera = ref({})
+
+// The board's camera needs the board; a webcam on this computer does not
+const boardCamera = ref(true)
 const showImportDialog = ref(false)
 
 const snapAndSave = async () => {

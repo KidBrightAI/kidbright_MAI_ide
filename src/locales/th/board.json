@@ -2,6 +2,7 @@
   "selectBoardFirst": "กรุณาเลือกบอร์ดก่อน",
   "unsupportedProtocol": "ไม่รองรับโปรโตคอล: {protocol}",
   "notConnected": "ไม่ได้เชื่อมต่อบอร์ด",
+  "notFound": "ไม่พบบอร์ด ตรวจว่าเสียบสาย USB และเปิดบอร์ดแล้ว",
   "webUsbUnsupported": "เบราว์เซอร์ของคุณไม่รองรับ WebUSB",
   "usbNotAuthorized": "ยังไม่เคยขอสิทธิ์ใช้งาน USB หรือไม่ได้เสียบบอร์ดเข้ากับคอมพิวเตอร์มาก่อน",
   "selectUsbDevice": "กรุณาเลือกอุปกรณ์ USB ที่ต้องการเชื่อมต่อ",

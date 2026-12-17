@@ -56,7 +56,7 @@ const props = defineProps({
     default: "",
   },
 })
-const emit = defineEmits(["started", "stoped"])
+const emit = defineEmits(["started", "stopped", "boardCamera"])
 const boardStore = useBoardStore()
 const workspaceStore = useWorkspaceStore()
 
@@ -68,14 +68,15 @@ const captureDevices = ref([])
 const currentCaptureDeviceIndex = ref(0)
 
 const updateCaptureDevices = () => {
+  // `board`: a camera of the board, which needs the board connected
   const devices = []
   if (workspaceStore.currentBoard) {
     if (workspaceStore.currentBoard.protocol === 'web-adb') {
-      devices.push({ id: "ADB", label: "ADB" })
+      devices.push({ id: "ADB", label: "ADB", board: true })
     } else if (workspaceStore.currentBoard.protocol === 'websocket') {
-      devices.push({ id: "WebSocket", label: "WebSocket" })
+      devices.push({ id: "WebSocket", label: "WebSocket", board: true })
     } else if (workspaceStore.currentBoard.camera?.type === 'mjpeg') {
-      devices.push({ id: "MJPEG", label: "MJPEG" })
+      devices.push({ id: "MJPEG", label: "MJPEG", board: true })
     }
   }
 
@@ -144,6 +145,12 @@ const captureDevice = computed(() => {
 watch(() => workspaceStore.currentBoard, () => {
   updateCaptureDevices()
 }, { deep: true, immediate: true })
+
+// Tells the page whether the camera in use is the board's or a webcam on
+// this computer, so it connects to the board only when the camera needs it
+watch(() => captureDevice.value.board === true, onBoard => {
+  emit("boardCamera", onBoard)
+}, { immediate: true })
 
 
 const snap = async () => {

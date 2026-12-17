@@ -8,6 +8,7 @@
   "modelReady": "Model is Ready!",
   "boardStatus": {
     "connected": "Board Connected",
+    "connecting": "Connecting to the board...",
     "connect": "Connect Board",
     "rebootHint": "If the board screen shows \"open display failed\", please reboot the board"
   }

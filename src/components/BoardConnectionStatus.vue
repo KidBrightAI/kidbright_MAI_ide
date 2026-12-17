@@ -8,13 +8,16 @@
  * one-clickable from the same surface where the import button
  * lives, matching the affordance Voice Classification already has.
  *
- * Auto-connect on mount mirrors Voice Classification's behavior so
- * all three capture pages feel the same. V2 (wss) opens silently;
- * V1 (web-adb) succeeds quietly when the WebUSB permission was
- * already granted in a prior session and falls back to button-driven
- * connect on first-time use (where requestDevice needs a user
- * gesture). The try/catch swallows that gesture-required error so
- * the page mount stays clean.
+ * It connects by itself (`autoConnect`) only while the page uses a
+ * camera of the board: on mount, and again whenever the student
+ * switches back to it. A webcam on this computer needs no board, so
+ * switching to it gives up on an attempt the page started, quietly,
+ * and leaves the Connect button. V2 (wss) opens silently or gives up
+ * after a few seconds when no board answers; V1 (web-adb) succeeds
+ * quietly when the WebUSB permission was already granted in a prior
+ * session and falls back to button-driven connect on first-time use
+ * (where requestDevice needs a user gesture). The try/catch swallows
+ * that gesture-required error so the page mount stays clean.
  *
  * Voice has its own inline version because its "Connected" badge
  * also gates on recorder daemon state — the extra coupling makes it
@@ -33,15 +36,24 @@
 import { useBoardStore } from "@/store/board"
 import { useWorkspaceStore } from "@/store/workspace"
 
+const props = defineProps({
+  // Connect by itself: when the page opens and whenever this turns on
+  autoConnect: { type: Boolean, default: true },
+})
+
 const boardStore = useBoardStore()
 const workspaceStore = useWorkspaceStore()
 const connecting = ref(false)
+
+// The attempt in flight was started by the page, not by the student
+let startedByPage = false
 
 const isV2 = computed(
   () => workspaceStore.currentBoard?.protocol === "websocket-shell",
 )
 
-const connect = async () => {
+const connect = async (byPage = false) => {
+  startedByPage = byPage
   connecting.value = true
   try {
     await boardStore.deviceConnect()
@@ -56,7 +68,12 @@ const connect = async () => {
 }
 
 onMounted(() => {
-  if (!boardStore.connected) connect()
+  if (props.autoConnect && !boardStore.connected) connect(true)
+})
+
+watch(() => props.autoConnect, on => {
+  if (on && !boardStore.connected && !connecting.value) connect(true)
+  else if (!on && connecting.value && startedByPage) boardStore.cancelConnect()
 })
 </script>
 
@@ -86,7 +103,7 @@ onMounted(() => {
           width="2"
           color="primary"
         />
-        <span class="text-body-2">{{ $t('common.connecting') }}</span>
+        <span class="text-body-2">{{ $t('sidePanel.boardStatus.connecting') }}</span>
       </div>
       <VBtn
         v-else
@@ -95,7 +112,7 @@ onMounted(() => {
         size="small"
         block
         prepend-icon="mdi-usb"
-        @click="connect"
+        @click="connect(false)"
       >
         {{ $t('sidePanel.boardStatus.connect') }}
       </VBtn>

@@ -14,6 +14,12 @@ const SYS_LINE_RE          = /^\r\n>>> System: (.+)\r\n$/s
 // upload entirely when nothing's changed since last time.
 const SCRIPT_REGISTRY_PATH = "/root/.kbmai_scripts.json"
 
+// How long to wait for the board's shell to answer. A board on the USB
+// cable answers in well under a second. When none is plugged in, nothing
+// answers at its address and the browser would wait for the system to give
+// up: 75 s on macOS, all that time showing "connecting".
+const OPEN_TIMEOUT_MS = 5000
+
 /**
  * MaixCAM / CV181x transport over wss:// to an on-device PTY shell
  * (`boards/kidbright-mai-plus/scripts/ws_shell.py`).
@@ -111,10 +117,13 @@ export class WebSocketShellHandler extends BoardProtocol {
     if (this._connecting) return this._connecting
 
     this._connecting = new Promise(resolve => {
-      this.socket = new WebSocket(board.wsShell)
+      const socket = new WebSocket(board.wsShell)
+      this.socket = socket
       this.socket.binaryType = "arraybuffer"
+      const opened = this._waitForOpen(socket, resolve)
 
       this.socket.onopen = async () => {
+        opened()
         this.connected = true
         toast.success(t("board.shellConnected"))
         this.socket.send('\r')
@@ -140,6 +149,7 @@ export class WebSocketShellHandler extends BoardProtocol {
       }
 
       this.socket.onerror = err => {
+        opened()
         console.error("WebSocket Shell error:", err)
         this.boardStore.showSecureConnectDialog = true
         this.connected = false
@@ -155,9 +165,45 @@ export class WebSocketShellHandler extends BoardProtocol {
       }
 
       this.socket.onmessage = event => this.emit('log', event.data)
-    }).finally(() => { this._connecting = null })
+    }).finally(() => {
+      this._connecting = null
+      this._cancelConnect = null
+    })
 
     return this._connecting
+  }
+
+  // Gives up on a connection that is still opening, without a dialog or a
+  // message: a capture page does this when the student picks the webcam,
+  // which needs no board. A connection already open is left alone.
+  cancelConnect() {
+    this._cancelConnect?.()
+  }
+
+  // Stops waiting for `socket` if it has not opened in OPEN_TIMEOUT_MS
+  // (nothing answered: no board at this address) or when cancelConnect() is
+  // called. Neither is a certificate problem, so no Secure Connect dialog;
+  // only the timeout says so to the student. Returns the function to call
+  // once the socket has opened or failed by itself.
+  _waitForOpen(socket, resolve) {
+    let timer = null
+    const giveUp = timedOut => {
+      if (socket.readyState !== WebSocket.CONNECTING) return
+      clearTimeout(timer)
+      socket.onopen = null
+      socket.onerror = null
+      socket.onclose = null
+      socket.onmessage = null
+      socket.close()
+      if (this.socket === socket) this._cleanup()
+      this.boardStore.connected = false
+      if (timedOut) toast.error(t("board.notFound"))
+      resolve(false)
+    }
+    timer = setTimeout(() => giveUp(true), OPEN_TIMEOUT_MS)
+    this._cancelConnect = () => giveUp(false)
+
+    return () => clearTimeout(timer)
   }
 
   async disconnect() {

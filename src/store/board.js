@@ -135,6 +135,12 @@ export const useBoardStore = defineStore({
       return success
     },
 
+    // Stops a connection that is still opening, quietly. Only boards whose
+    // connection can be waiting (mAI Plus over its shell) have something to stop.
+    cancelConnect() {
+      this.handler?.cancelConnect?.()
+    },
+
     /**
      * Update wifiConnected / wifiSsid by asking the protocol handler.
      * Silent — failures are swallowed because this runs as a

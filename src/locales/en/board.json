@@ -2,6 +2,7 @@
   "selectBoardFirst": "Please select a board first",
   "unsupportedProtocol": "Unsupported protocol: {protocol}",
   "notConnected": "The board is not connected",
+  "notFound": "Board not found. Check that the USB cable is plugged in and the board is on.",
   "webUsbUnsupported": "Your browser doesn't support WebUSB",
   "usbNotAuthorized": "USB access has not been granted yet, or the board has never been plugged into this computer",
   "selectUsbDevice": "Please select the USB device to connect",
