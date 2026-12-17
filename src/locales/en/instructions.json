@@ -1,8 +1,9 @@
 {
   "labels": {
     "train": "Train",
-    "download": "Download",
-    "create": "Create"
+    "download": "Download the model",
+    "create": "Open Colab",
+    "try": "Try the model"
   },
   "generic": {
     "capture": {
@@ -49,8 +50,16 @@
       "title": "Step 3: Training",
       "subtitle": "(Image Classification)",
       "intro": "In this step the annotated pictures are used to build an AI model that can tell different pictures apart.",
-      "step1": "1. Press the {train} button to build the model, then wait until training is finished.",
-      "step2": "2. Press the {download} button. When this step is done, the model can be used in Step 4: Coding."
+      "browser": {
+        "step1": "1. In the boxes on the graph, pick how the model classifies. If you are not sure, keep the settings as they are.",
+        "step2": "2. Press {train} and wait a few seconds until the model is ready.",
+        "step3": "3. Press {try} to test it with the camera, then go on to Step 4: Coding."
+      },
+      "colab": {
+        "step1": "1. Press {create}, sign in with a Google account and follow the steps in Colab until you get a tunnel URL. Paste it into the box next to the button.",
+        "step2": "2. Press {train} and wait until training is finished.",
+        "step3": "3. Press {download}. When it is done, the model can be used in Step 4: Coding."
+      }
     }
   },
   "object": {
@@ -94,6 +103,48 @@
       "intro": "In this step the annotated sounds are used to build an AI model that can tell different sounds apart.",
       "step1": "1. Press the {train} button to build the model, then wait until training is finished.",
       "step2": "2. Press the {download} button. When this step is done, the model can be used in Step 4: Coding."
+    }
+  },
+  "hand": {
+    "capture": {
+      "title": "Step 1: Capture (Hand pose)",
+      "note": "Show one whole hand clearly in each picture. Take several pictures of each sign, from different angles."
+    },
+    "annotate": {
+      "title": "Step 2: Annotate (Hand pose)",
+      "step1": "1. Press the {button} button to name a label for each hand sign."
+    },
+    "train": {
+      "subtitle": "(Hand pose)",
+      "intro": "In this step the annotated pictures are used to build an AI model that tells hand signs apart."
+    }
+  },
+  "body": {
+    "capture": {
+      "title": "Step 1: Capture (Body pose)",
+      "note": "Show one person's whole body clearly in each picture. Take several pictures of each pose."
+    },
+    "annotate": {
+      "title": "Step 2: Annotate (Body pose)",
+      "step1": "1. Press the {button} button to name a label for each pose."
+    },
+    "train": {
+      "subtitle": "(Body pose)",
+      "intro": "In this step the annotated pictures are used to build an AI model that tells body poses apart."
+    }
+  },
+  "face": {
+    "capture": {
+      "title": "Step 1: Capture (Face mesh)",
+      "note": "Show one face clearly, facing the camera, in each picture. Take several pictures of each expression."
+    },
+    "annotate": {
+      "title": "Step 2: Annotate (Face mesh)",
+      "step1": "1. Press the {button} button to name a label for each expression."
+    },
+    "train": {
+      "subtitle": "(Face mesh)",
+      "intro": "In this step the annotated pictures are used to build an AI model that tells facial expressions apart."
     }
   }
 }

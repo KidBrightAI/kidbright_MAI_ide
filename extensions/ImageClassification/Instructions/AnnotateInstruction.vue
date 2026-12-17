@@ -1,18 +1,22 @@
 <script setup>
 import { Translation as I18nT } from 'vue-i18n'
+import { useInstructionText } from '@/composables/useInstructionText'
+
+// shared by the extensions that classify pictures; each has its own words
+const say = useInstructionText('instructions.image')
 </script>
 
 <template>
   <div class="hint">
     <div class="main-hint txt">
       <p class="p-color font-weight-bold">
-        {{ $t('instructions.image.annotate.title') }}
+        {{ $t(say('annotate.title')) }}
       </p>
-      <p>{{ $t('instructions.image.annotate.intro') }}</p>
+      <p>{{ $t(say('annotate.intro')) }}</p>
       <p>
         <br>
         <I18nT
-          keypath="instructions.image.annotate.step1"
+          :keypath="say('annotate.step1')"
           scope="global"
         >
           <template #button>
@@ -27,7 +31,7 @@ import { Translation as I18nT } from 'vue-i18n'
       <p>
         <br>
         <I18nT
-          keypath="instructions.image.annotate.step2"
+          :keypath="say('annotate.step2')"
           scope="global"
         >
           <template #button>

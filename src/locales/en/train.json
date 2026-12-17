@@ -9,12 +9,43 @@
     "accuracySeries": "Accuracy {'|'} mAP",
     "lossSeries": "Loss"
   },
+  "method": {
+    "browser": "Train in the browser",
+    "colab": "Train on Colab",
+    "browserHint": "Fast and no setup, ready in a few seconds: for everyday pictures",
+    "colabHint": "Builds a whole model on Google Colab: takes longer, for specialised pictures unlike everyday photos"
+  },
   "toolbar": {
     "converting": "Converting",
     "downloading": "Downloading {done}/{total}",
-    "tunnelUrlPlaceholder": "Put TUNNEL URL here ...",
+    "tunnelUrlPlaceholder": "Paste the tunnel URL from Colab",
     "train": "Train",
-    "terminate": "Terminate",
-    "test": "Test"
+    "terminate": "Stop training",
+    "openColab": "Open Colab",
+    "downloadModel": "Download the model"
+  },
+  "browser": {
+    "loading": "Loading the model (the first time takes a while)",
+    "extracting": "Finding {what} {done}/{total}",
+    "training": "Training {classifier}",
+    "skipped": "Pictures with no {what} found: {count} (left out of training)",
+    "missingClass": "No usable images for: {labels}",
+    "result": "Accuracy: training {train}, validation {validation} ({correct}/{total})",
+    "perLabel": "{label}: {correct}/{total} correct",
+    "noValidation": "Accuracy on the training images: {train} (no images kept for validation)",
+    "saved": "Model ready: {kind} from {count} images",
+    "noLabels": "Label some images first",
+    "noLandmarks": "No {what} were found in any image",
+    "failed": "Training failed: {error}",
+    "notOnBoard": "{board} cannot run models trained in the browser itself: this model works in the simulator on the web and is not sent to the board",
+    "what": {
+      "hand": "hands",
+      "face": "faces",
+      "body": "people",
+      "image": "image features"
+    },
+    "try": "Try the model",
+    "unreadable": "Pictures that could not be opened: {count} ({error}), left out of training",
+    "labelsChanged": "The labels have changed since this model was trained, so it still answers with the old labels. Train it again."
   }
 }

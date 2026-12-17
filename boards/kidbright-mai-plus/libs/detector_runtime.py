@@ -5,7 +5,14 @@ Wraps the native detector into a uniform `Detector.detect(img, conf, iou)
 — blocks reading `.x`, `.y`, `.w`, `.h`, `.class_id`, `.score`, `.label`
 work unchanged across boards.
 """
+import os
+
 from maix import nn
+
+# Detectors that need no training, by the name the blocks use instead of a
+# project model hash. yolo11n.mud ships with MaixPy: YOLO11n on the 80 COCO
+# classes at 320 x 224, the model the IDE's simulator runs as yolo11n.onnx.
+PRETRAINED = {"coco80": "/root/models/yolo11n.mud"}
 
 
 class Detection:
@@ -20,8 +27,11 @@ class Detection:
 class Detector:
     def __init__(self, hash, labels, **_unused):
         self.labels = list(labels)
+        model = PRETRAINED.get(hash, f"/root/model/{hash}.mud")
+        if hash in PRETRAINED and not os.path.exists(model):
+            raise RuntimeError(f"{model} not found: this board's MaixPy is too old for the everyday-object detector. Update the board's firmware.")
         self._model = nn.YOLO11(
-            model=f"/root/model/{hash}.mud",
+            model=model,
             # Same staleness as the classifier: with dual_buff on, the first
             # detect() on a real photo returned nothing at all and every later
             # call described the previous frame. Off, objects are found from the

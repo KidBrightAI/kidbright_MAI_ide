@@ -16,10 +16,20 @@
 
 let _defaults = {}
 let _options = {}
+let _extension = null
 
-export function setBoardContext(board, extensionId) {
+// `extension` is the extension's config (or, from older callers, its id)
+export function setBoardContext(board, extension) {
+  const extensionId = typeof extension === "string" ? extension : extension?.id
+  _extension = typeof extension === "object" ? extension : null
   _defaults = board?.modelDefaults?.[extensionId] || {}
   _options = board?.modelOptions?.[extensionId] || {}
+}
+
+// The config of the project's extension, for nodes whose settings come from
+// it, such as what a model trained in the browser looks at (LandmarkInput).
+export function contextExtension() {
+  return _extension
 }
 
 export function getDefault(nodeType, field, fallback) {

@@ -1,0 +1,12 @@
+{
+  "tryModel": {
+    "title": "Try the model",
+    "camera": "Camera",
+    "image": "Choose a picture",
+    "loading": "Loading…",
+    "noCamera": "The camera could not be opened. Choose a picture instead.",
+    "notFound": "No {what} found",
+    "result": "{label} ({percent}%)",
+    "failed": "Could not try the model: {error}"
+  }
+}

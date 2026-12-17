@@ -10,7 +10,15 @@
     "conv2d": "Convolutional Layer",
     "dense": "Dense Layer",
     "flatten": "Flatten Layer",
-    "maxPooling": "Max Pooling Layer"
+    "maxPooling": "Max Pooling Layer",
+    "landmarkInput": "What the model looks at",
+    "featureClassifier": "Classifier",
+    "looksAt": {
+      "image": "Looks at the whole picture",
+      "hand": "Looks at the hand (21 points)",
+      "face": "Looks at the face (478 points)",
+      "body": "Looks at the body (17 points)"
+    }
   },
   "field": {
     "modelInput": "Model Input",
@@ -19,7 +27,7 @@
     "modelOutputTensor": "Model Output {'|'} Tensor",
     "tensor": "Tensor",
     "modelType": "Model Type",
-    "trainSplit": "Train Split",
+    "trainSplit": "Pictures for training (%)",
     "epochs": "Epochs",
     "batchSize": "Batch Size",
     "learningRate": "Learning Rate",
@@ -34,7 +42,14 @@
     "padding": "Padding",
     "poolSize": "Pool Size",
     "validateMatrix": "Validate Matrix",
-    "saveMethod": "Save Method"
+    "saveMethod": "Save Method",
+    "classifier": "Classifier",
+    "knnK": "Pictures to compare",
+    "knnMetric": "Difference",
+    "svcC": "Strictness",
+    "mlpHidden": "Neurons",
+    "mlpEpochs": "Training rounds",
+    "mlpLearningRate": "Learning rate"
   },
   "option": {
     "validationAccuracy": "Validation Accuracy",
@@ -51,6 +66,17 @@
     "false": "False",
     "voiceCnnRecommended": "Voice CNN (Recommended)",
     "yolo11nSpeed": "YOLO 11n (Speed)",
-    "yolo11sAccuracy": "YOLO 11s (Accuracy)"
+    "yolo11sAccuracy": "YOLO 11s (Accuracy)",
+    "knn": "Most similar pictures (KNN)",
+    "svc": "Dividing lines (SVC)",
+    "mlp": "Neural network (MLP)",
+    "euclidean": "Difference by distance",
+    "cosine": "Difference by angle"
+  },
+  "tools": {
+    "reset": "Start the graph again",
+    "save": "Save the graph to a file",
+    "open": "Open a graph from a file",
+    "compute": "Compute the settings (for developers)"
   }
 }

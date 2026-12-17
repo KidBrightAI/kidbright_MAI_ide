@@ -1,5 +1,6 @@
 //simulator edit (start)
 import { ref } from 'vue'
+import { prepareSimAi } from '@/engine/kmv/ai/sim-ai' // AI ในซิม: โมเดลจริงของโปรเจคแทน mock ของ classifier_runtime / detector_runtime
 
 // 1. State & Cache เก็บค่า Pin และ Switch ล่าสุด
 const pinStates = {}
@@ -244,6 +245,7 @@ export async function runSimulatorPython(rawCode) {
     if (!pyodide) {
       throw new Error("Pyodide engine could not be initialized.")
     }
+    await prepareSimAi(pyodide, rawCode)
 
     const simCode = CodeToSim(rawCode)
     console.log("[Simulator] Running Python simulation in Pyodide...")

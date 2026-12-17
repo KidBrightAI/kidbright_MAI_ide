@@ -10,7 +10,15 @@
     "conv2d": "เลเยอร์ Convolution",
     "dense": "เลเยอร์ Dense",
     "flatten": "เลเยอร์ Flatten",
-    "maxPooling": "เลเยอร์ Max Pooling"
+    "maxPooling": "เลเยอร์ Max Pooling",
+    "landmarkInput": "สิ่งที่โมเดลดู",
+    "featureClassifier": "วิธีจำแนก",
+    "looksAt": {
+      "image": "ดูทั้งภาพ",
+      "hand": "ดูท่ามือ (21 จุด)",
+      "face": "ดูใบหน้า (478 จุด)",
+      "body": "ดูท่าทางร่างกาย (17 จุด)"
+    }
   },
   "field": {
     "modelInput": "อินพุตโมเดล",
@@ -19,7 +27,7 @@
     "modelOutputTensor": "เอาต์พุตโมเดล {'|'} Tensor",
     "tensor": "Tensor",
     "modelType": "ชนิดโมเดล",
-    "trainSplit": "สัดส่วนข้อมูลเทรน (%)",
+    "trainSplit": "ภาพที่ใช้เทรน (%)",
     "epochs": "จำนวนรอบเทรน (epochs)",
     "batchSize": "ขนาด batch",
     "learningRate": "อัตราการเรียนรู้ (learning rate)",
@@ -34,7 +42,14 @@
     "padding": "ขอบ (padding)",
     "poolSize": "ขนาด pool",
     "validateMatrix": "เกณฑ์วัดผล",
-    "saveMethod": "วิธีบันทึกโมเดล"
+    "saveMethod": "วิธีบันทึกโมเดล",
+    "classifier": "ตัวจำแนก",
+    "knnK": "เทียบกับกี่ภาพ",
+    "knnMetric": "วัดความต่าง",
+    "svcC": "ความเข้มงวด",
+    "mlpHidden": "จำนวนนิวรอน",
+    "mlpEpochs": "รอบการเทรน",
+    "mlpLearningRate": "อัตราการเรียนรู้"
   },
   "option": {
     "validationAccuracy": "ความแม่นยำชุดทดสอบ",
@@ -51,6 +66,17 @@
     "false": "ไม่ใช่",
     "voiceCnnRecommended": "Voice CNN (แนะนำ)",
     "yolo11nSpeed": "YOLO 11n (เร็ว)",
-    "yolo11sAccuracy": "YOLO 11s (แม่นยำ)"
+    "yolo11sAccuracy": "YOLO 11s (แม่นยำ)",
+    "knn": "เทียบภาพที่คล้ายที่สุด (KNN)",
+    "svc": "เส้นแบ่งกลุ่ม (SVC)",
+    "mlp": "โครงข่ายประสาท (MLP)",
+    "euclidean": "วัดความต่างแบบระยะห่าง",
+    "cosine": "วัดความต่างแบบมุม"
+  },
+  "tools": {
+    "reset": "เริ่มกราฟใหม่",
+    "save": "บันทึกกราฟเป็นไฟล์",
+    "open": "เปิดกราฟจากไฟล์",
+    "compute": "คำนวณค่าตั้ง (สำหรับนักพัฒนา)"
   }
 }

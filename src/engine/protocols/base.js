@@ -2,8 +2,26 @@ import { toast } from "vue3-toastify"
 import { t } from "@/plugins/i18n"
 import { useWorkspaceStore } from "@/store/workspace"
 import { usePluginStore } from "@/store/plugin"
-import { pickByType } from "@/engine/model-formats"
+import { LandmarkJson, pickByType } from "@/engine/model-formats"
 import { appPath } from "@/engine/board-paths"
+import { boardRuns, TRAINING } from "@/engine/extensions"
+
+// A model trained in the browser (model.json) runs on a board only when the
+// board's config lists the browser method for the project's type of model
+// (aiModels in boards/*/index.js; MaixPy3 on the V831 has no landmark
+// models, for one). Elsewhere it stays in the simulator: it is never
+// uploaded, and code that classifies with it is refused with a message
+// instead of failing on the board.
+function simOnlyModel() {
+  const workspaceStore = useWorkspaceStore()
+
+  return workspaceStore.model?.type === LandmarkJson.typeTag
+    && !boardRuns(workspaceStore.currentBoard, workspaceStore.projectType, TRAINING.BROWSER)
+}
+
+function usesClassifier(code) {
+  return /\bclassifier_runtime\b/.test(String(code || ""))
+}
 
 /**
  * Abstract base for board transport protocols.
@@ -156,6 +174,11 @@ export default class BoardProtocol {
    * has fundamentally different semantics.
    */
   async upload(code, writeStartup = false, fs) {
+    if (simOnlyModel() && usesClassifier(code)) {
+      toast.error(t("model.simOnly"))
+
+      return false
+    }
     try {
       await this.beginBulkWrite()
       await this.interrupt()
@@ -182,7 +205,7 @@ export default class BoardProtocol {
   async uploadModelIfNeeded(fs) {
     const workspaceStore = useWorkspaceStore()
     const model = workspaceStore.model
-    if (!model) return
+    if (!model || simOnlyModel()) return
 
     const Format = pickByType(model.type)
     const blobs = await Format.readFromFS(fs, workspaceStore.id)

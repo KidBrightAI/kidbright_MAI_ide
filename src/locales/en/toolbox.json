@@ -14,9 +14,7 @@
     "functions": "Functions"
   },
   "label": {
-    "objectDetection": "Object detection",
-    "imageClassification": "Image classification",
-    "voiceClassification": "Voice classification",
+    "everydayObjects": "Everyday objects (no training)",
     "imageManipulation": "Image Manipulation",
     "imageDrawing": "Image drawing",
     "loadSaveImage": "load and save image",

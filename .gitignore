@@ -34,3 +34,6 @@ dist-ssr
 !.env.example
 
 
+
+# Python bytecode (src/engine/kmv tests)
+__pycache__/

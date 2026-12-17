@@ -222,12 +222,16 @@ workspace_ide/
 │   │   ├── Instructions/
 │   │   └── Blocks/
 │   │
-│   └── VoiceClassification/
-│       ├── config.js             #     Extension metadata + duration option (default 3s)
-│       ├── model-graph.json      #     Custom CNN for MFCC spectrograms
-│       ├── Components/           #     Capture.vue (audio record), Annotate.vue, Train.vue
-│       ├── Instructions/
-│       └── Blocks/
+│   ├── VoiceClassification/
+│   │   ├── config.js             #     Extension metadata + duration option (default 3s)
+│   │   ├── model-graph.json      #     Custom CNN for MFCC spectrograms
+│   │   ├── Components/           #     Capture.vue (audio record), Annotate.vue, Train.vue
+│   │   ├── Instructions/
+│   │   └── Blocks/
+│   │
+│   └── HandPose/, BodyPose/, FaceMesh/
+│       └── config.js             #     Only a config: the points a model trained in the browser
+│                                 #     looks at, and the ImageClassification steps it reuses
 │
 ├── plugins/                       # Hardware sensor/service modules
 │   ├── DHT11/                    #     Temperature/humidity sensor
@@ -397,6 +401,32 @@ main.js
   ├── import.meta.glob('extensions/*/Instructions/*.vue') → extension.instructions
   └── import.meta.glob('extensions/*/model-graph.json')   → extension.graph
 ```
+
+An extension may reuse another's steps by naming them in its config
+(`components: { Capture: "ImageClassification/Components/Capture.vue" }`,
+paths as in `instructions`).
+
+### Types of AI model and the boards that run them
+
+What depends on the type of a project or on the board is read from config
+files through `src/engine/extensions.js`, never from ids compared in code:
+
+| Where | Field | Meaning |
+|---|---|---|
+| `extensions/*/config.js` | `training` | How its models are trained, in the order the Train page offers them: `"colab"` (a CNN on the Colab server), `"browser"` (features and a small classifier in the IDE). A new project starts with the first one its board runs. |
+| | `web` | `true` when the simulator runs its models. |
+| | `landmark` | What a model trained in the browser looks at: `image`, `hand`, `face` or `body` (`src/engine/landmarks`). |
+| | `dataset` | How its data goes into a project file: `images`, `objects` or `voice`. |
+| | `blocks` | Which AI blocks of the board's toolbox its programs use: `classify`, `detect` or `voice`. |
+| | `order`, `icon`, `title`, `description` | Its place, icon and words in the "Choose a model type" dialog. |
+| | `instructionsKey` | Its own words for shared help pages (`instructions.<x>` in the locales). |
+| `boards/*/index.js` | `aiModels` | `{ [extension id]: [training methods] }`: the types the board runs by itself, and for each the methods whose models it runs. |
+
+The "Choose a model type" dialog lists every type that runs on the project's
+board or on the web, tagged "on the board" and "on the web". A new type of
+model is a folder with a `config.js` (and words in the locales); a board that
+runs it lists it in `aiModels`. `npm run test:extensions` checks every config
+against what the IDE knows.
 
 ---
 

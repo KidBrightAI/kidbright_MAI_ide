@@ -9,12 +9,43 @@
     "accuracySeries": "ความแม่นยำ {'|'} mAP",
     "lossSeries": "ค่า loss"
   },
+  "method": {
+    "browser": "เทรนในเบราว์เซอร์",
+    "colab": "เทรนบน Colab",
+    "browserHint": "เร็ว ไม่ต้องตั้งค่า เสร็จในไม่กี่วินาที เหมาะกับภาพทั่วไป",
+    "colabHint": "สร้างโมเดลทั้งตัวบน Google Colab ใช้เวลานานกว่า เหมาะกับภาพเฉพาะทางที่ไม่เหมือนภาพทั่วไป"
+  },
   "toolbar": {
     "converting": "กำลังแปลงโมเดล",
     "downloading": "กำลังดาวน์โหลด {done}/{total}",
-    "tunnelUrlPlaceholder": "วาง TUNNEL URL ที่นี่ ...",
+    "tunnelUrlPlaceholder": "วาง Tunnel URL จาก Colab",
     "train": "เทรน",
     "terminate": "หยุดเทรน",
-    "test": "ทดสอบ"
+    "openColab": "เปิด Colab",
+    "downloadModel": "ดาวน์โหลดโมเดล"
+  },
+  "browser": {
+    "loading": "กำลังโหลดโมเดล (ครั้งแรกใช้เวลาสักครู่)",
+    "extracting": "กำลังหา{what}ในภาพ {done}/{total}",
+    "training": "กำลังเทรน {classifier}",
+    "skipped": "ไม่เจอ{what}ใน {count} ภาพ จึงไม่ได้ใช้ภาพเหล่านี้",
+    "missingClass": "ไม่มีภาพที่ใช้ได้ของ: {labels}",
+    "result": "ความแม่นยำ: ชุดเทรน {train} ชุดทดสอบ {validation} ({correct}/{total})",
+    "perLabel": "{label}: ถูก {correct}/{total}",
+    "noValidation": "ความแม่นยำกับภาพที่ใช้เทรน: {train} (ไม่ได้กันภาพไว้ทดสอบ)",
+    "saved": "โมเดลพร้อมใช้: {kind} จาก {count} ภาพ",
+    "noLabels": "ติด label ให้ภาพก่อน",
+    "noLandmarks": "ไม่เจอ{what}ในภาพใดเลย",
+    "failed": "เทรนไม่สำเร็จ: {error}",
+    "notOnBoard": "บอร์ด {board} รันโมเดลที่เทรนในเบราว์เซอร์เองไม่ได้ ใช้ได้ในซิมูเลเตอร์บนเว็บ โมเดลนี้จึงจะไม่ถูกส่งลงบอร์ด",
+    "what": {
+      "hand": "มือ",
+      "face": "หน้า",
+      "body": "คน",
+      "image": "ลักษณะ"
+    },
+    "try": "ลองโมเดล",
+    "unreadable": "เปิดภาพไม่ได้ {count} ภาพ ({error}) จึงไม่ได้ใช้ภาพเหล่านี้",
+    "labelsChanged": "label เปลี่ยนไปหลังจากเทรนโมเดลนี้ โมเดลจึงยังตอบเป็น label เดิม ให้เทรนใหม่อีกครั้ง"
   }
 }

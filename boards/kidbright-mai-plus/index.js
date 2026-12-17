@@ -52,6 +52,22 @@ export default {
   ],
   autoCompletion: {},
 
+  // The types of AI model (extension ids, extensions/*/config.js) this board
+  // runs by itself, each with the training methods whose models it runs
+  // (src/engine/extensions.js). The new-model dialog tags these "on the
+  // board"; the others run only in the simulator, when their extension says
+  // so. Models trained in the browser (model.json) look with MaixPy's own
+  // models in /root/models (libs/classifier_runtime.py): hand_landmarks.mud
+  // needs MaixPy 4.9.3 or later, yolov8n_face.mud + face_landmarks.mud 4.10.0.
+  aiModels: {
+    IMAGE_CLASSIFICATION: ["colab", "browser"],
+    OBJECT_DETECTION: ["colab"],
+    VOICE_CLASSIFICATION: ["colab"],
+    HAND_POSE: ["browser"],
+    BODY_POSE: ["browser"],
+    FACE_MESH: ["browser"],
+  },
+
   // MaixCAM support matrix (what this board has been tested with):
   //   Image   — all MobileNet alphas + ResNet-18 run through the CV181x
   //             MLIR→cvimodel pipeline; default = mobilenet-100.

@@ -8,12 +8,17 @@
         <Pane size="80">
           <div class="d-flex flex-column h-100">
             <div class="d-flex flex-fill aling-center justify-center view-panel">
-                <ImageDisplay
-                  v-if="current.length"
-                  :id="current.slice(-1).pop()"
-                  height="100%"
-                  style="max-height: 100%; max-width: 100%; object-fit: contain;"
-                />
+              <ImageDisplay
+                v-if="current.length && !landmarkKind"
+                :id="current.slice(-1).pop()"
+                height="100%"
+                style="max-height: 100%; max-width: 100%; object-fit: contain;"
+              />
+              <LandmarkImageDisplay
+                v-if="current.length && landmarkKind"
+                :id="current.slice(-1).pop()"
+                :kind="landmarkKind"
+              />
               <p
                 v-if="!current.length"
                 class="d-flex align-center justify-center text-white"
@@ -81,13 +86,19 @@ import { randomId } from "@/components/utils"
 import ImportImageClassifiy from "@/components/dialog/ImportImageClassify.vue"
 import ImageCapture from "@/components/InputConnection/ImageCapture.vue"
 import ImageDisplay from "@/components/InputConnection/ImageDisplay.vue"
+import LandmarkImageDisplay from "@/components/InputConnection/LandmarkImageDisplay.vue"
 import ImageDatasetList from "@/components/InputConnection/ImageDatasetList.vue"
 import DatasetCounter from "@/components/InputConnection/DatasetCounter.vue"
 import BoardConnectionStatus from "@/components/BoardConnectionStatus.vue"
 
 import { useDatasetStore } from '@/store/dataset'
+import { useTrainingMethod } from '@/composables/useTrainingMethod'
 
 const datasetStore = useDatasetStore()
+
+// When the model is trained in the browser, show what it finds in each
+// picture (a hand, a face, a body), as the project's extension says
+const { landmark: landmarkKind } = useTrainingMethod()
 
 const current = ref([])
 const cameraReady = ref(false)

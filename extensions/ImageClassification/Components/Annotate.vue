@@ -4,8 +4,13 @@
       <div class="d-flex flex-fill flex-column main-panel bg-white">
         <div class="d-flex flex-fill align-center justify-center view-panel">
           <ImageDisplay
-            v-if="current.length"
+            v-if="current.length && !landmarkKind"
             :id="current.slice(-1).pop()"
+          />
+          <LandmarkImageDisplay
+            v-if="current.length && landmarkKind"
+            :id="current.slice(-1).pop()"
+            :kind="landmarkKind"
           />
           <p
             v-if="!current.length"
@@ -146,6 +151,8 @@
 
 <script setup>
 import ImageDisplay from "@/components/InputConnection/ImageDisplay.vue"
+import LandmarkImageDisplay from "@/components/InputConnection/LandmarkImageDisplay.vue"
+import { useTrainingMethod } from "@/composables/useTrainingMethod"
 import ImageDatasetList from "@/components/InputConnection/ImageDatasetList.vue"
 import DatasetCounter from "@/components/InputConnection/DatasetCounter.vue"
 import NewLabelDialog from "@/components/dialog/NewLabelDialog.vue"
@@ -158,6 +165,10 @@ const { t } = useI18n()
 const confirm = useConfirm()
 const datasetStore = useDatasetStore()
 const workspaceStore = useWorkspaceStore()
+
+// When the model is trained in the browser, show what it finds in each
+// picture (a hand, a face, a body), as the project's extension says
+const { landmark: landmarkKind } = useTrainingMethod()
 
 const current = ref([])
 const onLabelChangeDialog = ref(false)

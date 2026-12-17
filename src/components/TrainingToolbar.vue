@@ -2,15 +2,49 @@
 import { useServerStore } from "@/store/server"
 import { computed, onMounted } from "vue"
 import { useI18n } from "vue-i18n"
+import { TRAINING } from "@/engine/extensions"
 
 let props = defineProps({
   colabUrl : {
     type: String,
     default: '',
   },
+
+  // The training methods the project's extension offers (its config's
+  // `training`), and the one in use. With more than one, the toolbar starts
+  // with the choice.
+  methods: {
+    type: Array,
+    default: () => [TRAINING.COLAB],
+  },
+  method: {
+    type: String,
+    default: TRAINING.COLAB,
+  },
+  browserBusy: {
+    type: Boolean,
+    default: false,
+  },
+  browserStatus: {
+    type: String,
+    default: '',
+  },
+  canTry: {
+    type: Boolean,
+    default: false,
+  },
 })
 
-let emits = defineEmits(['train', 'terminate', 'test', 'download'])
+let emits = defineEmits(['train', 'terminate', 'download', 'update:method', 'try'])
+
+const inBrowser = computed(() => props.method === TRAINING.BROWSER)
+
+// how each method shows in the choice
+const METHOD_LOOK = {
+  [TRAINING.BROWSER]: { icon: 'mdi-laptop', label: 'train.method.browser', hint: 'train.method.browserHint' },
+  [TRAINING.COLAB]: { icon: 'mdi-cloud-outline', label: 'train.method.colab', hint: 'train.method.colabHint' },
+}
+const choices = computed(() => props.methods.filter(m => METHOD_LOOK[m]).map(m => ({ value: m, ...METHOD_LOOK[m] })))
 
 const { t } = useI18n()
 const serverStore = useServerStore()
@@ -22,20 +56,11 @@ const openColab = () => {
   window.open(props.colabUrl, '_blank')
 }
 
-//validate the url with port
-const validateUrl = url => {
-  console.log("Validating url: ", url)
-  const regex = new RegExp('^(https?|ftp)://(www\\.)?([a-zA-Z0-9]+)\\.[a-zA-Z]{2,3}(\\.[a-zA-Z]{2})?(:[0-9]+)?(/\\S*)?$')
-  
-  return regex.test(url)
-}
-
+// connect when the field loses focus with a new URL in it
 const onColab = async focused => {
-  if(!focused) {
-    if(serverUrl.value && serverUrl.value !== currentUrl) {
-      currentUrl = serverUrl.value 
-      await setServerAndConnect(currentUrl)
-    }
+  if (!focused && serverUrl.value && serverUrl.value !== currentUrl) {
+    currentUrl = serverUrl.value
+    await setServerAndConnect(currentUrl)
   }
 }
 const resolveDownloadMessage = computed(() => {
@@ -44,7 +69,7 @@ const resolveDownloadMessage = computed(() => {
   }else if(serverStore.isDownloading){
     return t("train.toolbar.downloading", { done: serverStore.downloadingFiles, total: serverStore.totalDownloadingFiles })
   }else{
-    return t("common.download")
+    return t("train.toolbar.downloadModel")
   }
 })
 
@@ -59,102 +84,200 @@ onMounted(() => {
 </script>
 
 <template>
-  <div>
-    <VToolbar      
-      class="elevation-0 pa-2"
-      color="black"
+  <div class="training-toolbar">
+    <VBtnToggle
+      v-if="choices.length > 1"
+      :model-value="method"
+      mandatory
+      rounded="pill"
+      color="primary"
+      density="comfortable"
+      class="training-toolbar__method"
+      :disabled="browserBusy || serverStore.isTraining"
+      @update:model-value="$emit('update:method', $event)"
     >
-      <VBtn 
+      <VTooltip
+        v-for="choice in choices"
+        :key="choice.value"
+        location="bottom"
+        max-width="320"
+        :text="$t(choice.hint)"
+      >
+        <template #activator="{ props: tip }">
+          <VBtn
+            v-bind="tip"
+            :value="choice.value"
+            class="text-none"
+            :prepend-icon="choice.icon"
+          >
+            {{ $t(choice.label) }}
+          </VBtn>
+        </template>
+      </VTooltip>
+    </VBtnToggle>
+
+    <div
+      v-if="inBrowser"
+      class="training-toolbar__status"
+      aria-live="polite"
+    >
+      {{ browserStatus }}
+    </div>
+    <div
+      v-else
+      class="training-toolbar__colab"
+    >
+      <VBtn
         variant="flat"
         color="primary"
         size="large"
-        style="height: 49px;"
-        class="me-0 rounded-0 rounded-s-lg"       
-        @click="openColab" 
+        class="text-none training-toolbar__open"
+        prepend-icon="mdi-open-in-new"
+        @click="openColab"
       >
-        {{ $t('common.create') }}
+        {{ $t('train.toolbar.openColab') }}
       </VBtn>
-      <VTextField 
-        v-model="serverUrl"                 
-        class="ms-0 colab-url-input"
-        color="white"
+      <VTextField
+        v-model="serverUrl"
+        class="training-toolbar__url"
         :label="$t('train.toolbar.tunnelUrlPlaceholder')"
         hide-details
         variant="solo"
         single-line
+        density="comfortable"
         :loading="serverStore.isColabConnecting"
-        :disabled="serverStore.isColabConnecting || serverStore.isColabConnected"
+        :disabled="serverStore.isColabConnecting"
+        :readonly="serverStore.isColabConnected"
+        :append-inner-icon="serverStore.isColabConnected ? 'mdi-check-circle' : undefined"
         @update:focused="onColab"
         @keyup.enter="setServerAndConnect(serverUrl)"
       />
-      <VBtn
-        v-if="!serverStore.isTraining"
-        rounded
-        class="ms-4"
-        color="primary"
-        variant="flat"
-        size="large"
-        style="min-width: 140px;"        
-        :disabled="!serverStore.isColabConnected"
-        @click="$emit('train')"
-      >
-        {{ $t('train.toolbar.train') }}
-      </VBtn>
-      <VBtn
-        v-if="serverStore.isTraining"
-        rounded
-        class="ms-2"
-        color="error"
-        variant="flat"
-        size="large"
-        style="min-width: 140px;"
-        :disabled="!serverStore.isTraining || serverStore.isDownloading || serverStore.isConverting"
-        @click="$emit('terminate')"
-      >
-        {{ $t('train.toolbar.terminate') }}
-      </VBtn>
-      <VBtn
-        rounded
-        class="ms-2"
-        color="primary"
-        variant="flat"
-        size="large"
-        style="min-width: 140px;"
-        :disabled="true"
-        @click="$emit('test')"
-      >
-        {{ $t('train.toolbar.test') }}
-      </VBtn>
-      <VBtn
-        rounded
-        class="ms-2"
-        color="primary"
-        variant="flat"
-        size="large"
-        style="min-width: 140px;"
-        :disabled="!serverStore.isTrainingSuccess || serverStore.isDownloading || serverStore.isConverting"
-        @click="$emit('download')"
-      >
-        <VProgressCircular
-          v-if="serverStore.isDownloading || serverStore.isConverting"
-          :indeterminate="serverStore.isConverting"
+    </div>
+
+    <div class="training-toolbar__actions">
+      <template v-if="inBrowser">
+        <VBtn
+          rounded="pill"
+          color="primary"
+          variant="flat"
+          size="large"
+          class="text-none"
+          prepend-icon="mdi-play"
+          :loading="browserBusy"
+          @click="$emit('train')"
+        >
+          {{ $t('train.toolbar.train') }}
+        </VBtn>
+        <VBtn
+          rounded="pill"
           color="white"
-          size="20"
-          class="me-2"
-          :model-value="serverStore.downloadProgress"
-        />
-        {{ resolveDownloadMessage }}
-      </VBtn>
-    </VToolbar>
-  </div>  
+          variant="outlined"
+          size="large"
+          class="text-none"
+          prepend-icon="mdi-camera-outline"
+          :disabled="!canTry || browserBusy"
+          @click="$emit('try')"
+        >
+          {{ $t('train.browser.try') }}
+        </VBtn>
+      </template>
+      <template v-else>
+        <VBtn
+          v-if="!serverStore.isTraining"
+          rounded="pill"
+          color="primary"
+          variant="flat"
+          size="large"
+          class="text-none"
+          prepend-icon="mdi-play"
+          :disabled="!serverStore.isColabConnected"
+          @click="$emit('train')"
+        >
+          {{ $t('train.toolbar.train') }}
+        </VBtn>
+        <VBtn
+          v-else
+          rounded="pill"
+          color="error"
+          variant="flat"
+          size="large"
+          class="text-none"
+          prepend-icon="mdi-stop"
+          :disabled="serverStore.isDownloading || serverStore.isConverting"
+          @click="$emit('terminate')"
+        >
+          {{ $t('train.toolbar.terminate') }}
+        </VBtn>
+        <VBtn
+          rounded="pill"
+          color="white"
+          variant="outlined"
+          size="large"
+          class="text-none"
+          :prepend-icon="serverStore.isDownloading || serverStore.isConverting ? undefined : 'mdi-download'"
+          :disabled="!serverStore.isTrainingSuccess || serverStore.isDownloading || serverStore.isConverting"
+          @click="$emit('download')"
+        >
+          <VProgressCircular
+            v-if="serverStore.isDownloading || serverStore.isConverting"
+            :indeterminate="serverStore.isConverting"
+            color="white"
+            size="20"
+            class="me-2"
+            :model-value="serverStore.downloadProgress"
+          />
+          {{ resolveDownloadMessage }}
+        </VBtn>
+      </template>
+    </div>
+  </div>
 </template>
 
 <style lang="scss">
-.colab-url-input {
-  .v-input__control{    
-    .v-field{
-      border-radius: 0px 7px 7px 0px !important;
+.training-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #000;
+  color: #fff;
+
+  &__status {
+    flex: 1 1 160px;
+    min-width: 0;
+    font-size: 0.875rem;
+    color: rgba(255, 255, 255, 80%);
+  }
+
+  // the tunnel URL takes whatever room is left
+  &__colab {
+    display: flex;
+    flex: 1 1 360px;
+    min-width: 260px;
+  }
+
+  &__open.v-btn {
+    border-radius: 24px 0 0 24px;
+  }
+
+  &__url {
+    flex: 1 1 auto;
+
+    .v-field {
+      border-radius: 0 24px 24px 0 !important;
     }
+
+    .v-field__append-inner .v-icon {
+      color: rgb(var(--v-theme-success));
+      opacity: 1;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    gap: 8px;
+    margin-inline-start: auto;
   }
 }
 </style>

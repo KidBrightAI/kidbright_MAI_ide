@@ -9,6 +9,7 @@
   "KB_MAIPLUS_MAIX3_NN_VOICE_GET_RESULT_OPT_CLASS_ID": "class_id",
   "KB_MAIPLUS_MAIX3_NN_VOICE_GET_RESULT_OPT_PROBABILITY": "ความน่าจะเป็น",
   "KB_MAIPLUS_MAIX3_NN_YOLO_LOAD": "โหลดโมเดลตรวจจับวัตถุ",
+  "KB_MAIPLUS_MAIX3_NN_YOLO_LOAD_COCO": "โหลดโมเดลตรวจจับสิ่งของทั่วไป 80 ชนิด (ไม่ต้องเทรน)",
   "KB_MAIPLUS_MAIX3_NN_YOLO_DETECT": "ตรวจจับวัตถุในรูปภาพ %1 ด้วย NMS %2 เกณฑ์ %3",
   "KB_MAIPLUS_MAIX3_NN_YOLO_GET_RESULT_ARRAY": "อ่านผลลัพธ์ทั้งหมด",
   "KB_MAIPLUS_MAIX3_NN_YOLO_GET_COUNT": "อ่านจำนวนวัตถุที่ตรวจจับได้",

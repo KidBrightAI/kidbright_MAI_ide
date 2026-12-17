@@ -14,9 +14,7 @@
     "functions": "ฟังก์ชัน"
   },
   "label": {
-    "objectDetection": "ตรวจจับวัตถุ",
-    "imageClassification": "จำแนกรูปภาพ",
-    "voiceClassification": "จำแนกเสียง",
+    "everydayObjects": "ตรวจจับสิ่งของทั่วไป (ไม่ต้องเทรน)",
     "imageManipulation": "ปรับแต่งรูปภาพ",
     "imageDrawing": "วาดบนรูปภาพ",
     "loadSaveImage": "โหลดและบันทึกรูปภาพ",

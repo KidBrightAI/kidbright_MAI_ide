@@ -5,8 +5,21 @@ export default {
     th: "Time series: การแยกแยะเสียง (Voice Classification)",
     en: "Time series: voice classification",
   },
+  description: {
+    th: "แยกเสียงพูดหรือเสียงต่าง ๆ ออกจากกัน",
+    en: "Tell spoken words or other sounds apart",
+  },
+  icon: "mdi-microphone-outline",
+  order: 60,
   type: "Classifier",
-  description: "",
+
+  // What the IDE needs to know about this type (src/engine/extensions.js).
+  // The simulator has no microphone yet, so its models run only on boards.
+  training: ["colab"],
+  web: false,
+  dataset: "voice",
+  blocks: "voice",
+
   options: {
     durations : {
       title: {

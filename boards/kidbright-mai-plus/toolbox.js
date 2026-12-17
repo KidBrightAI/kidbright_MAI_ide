@@ -1,11 +1,12 @@
 import { useWorkspaceStore } from "@/store/workspace"
-import { t } from "@/plugins/i18n"
+import { localized, t } from "@/plugins/i18n"
+import { BLOCKS } from "@/engine/extensions"
 
-//const workspaceStore = useWorkspaceStore();
+// a title must not break the toolbox XML
+const xmlText = text => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")
 
-const blockAIObjectDetection = `
-<label text="${t('toolbox.label.objectDetection')}"></label>
-<block type="maix3_nn_yolo_load"></block>
+// detect, then read the boxes: the same blocks for the project's detector and the everyday-object one
+const blockAIDetectionUse = `
 <block type="maix3_nn_yolo_detect"></block>
 <block type="variables_set">
 <field name="VAR">detect_results</field>
@@ -30,23 +31,37 @@ const blockAIObjectDetection = `
   </block>
 </value>
 </block>`
-const blockAIImageClassification = `
-<label text="${t('toolbox.label.imageClassification')}"></label>
-<block type="maix3_nn_classify_load"></block>            
+// no training needed: YOLO11n on the 80 COCO classes (see maix3_nn_yolo_load_coco)
+const blockAIEverydayObjects = withUse => `
+<label text="${t('toolbox.label.everydayObjects')}"></label>
+<block type="maix3_nn_yolo_load_coco"></block>
+${withUse ? blockAIDetectionUse : ''}`
+
+// The AI blocks of each kind of model, under the name of the project's type
+// of model. Its extension says which kind it uses (`blocks` in its config).
+const AI_BLOCKS = {
+  [BLOCKS.DETECT]: label => `
+<label text="${label}"></label>
+<block type="maix3_nn_yolo_load"></block>
+${blockAIDetectionUse}`,
+  [BLOCKS.CLASSIFY]: label => `
+<label text="${label}"></label>
+<block type="maix3_nn_classify_load"></block>
 <block type="maix3_nn_classify_classify"></block>
 <block type="maix3_nn_classify_get_result">
 <field name="data">label</field>
 </block>
-`
-const blockAIVoiceClassification = `
-<label text="${t('toolbox.label.voiceClassification')}"></label>
+`,
+  [BLOCKS.VOICE]: label => `
+<label text="${label}"></label>
 <block type="maix3_nn_voice_load"></block>
 <block type="maix3_nn_voice_get_rms"></block>
 <block type="maix3_nn_voice_classify"></block>
 <block type="maix3_nn_voice_get_result">
 <field name="data">label</field>
 </block>
-`
+`,
+}
 
 export default function () {
 
@@ -57,20 +72,15 @@ export default function () {
     return workspaceStore.model
   }
 
+  // the project's own model blocks when it has a model, then the
+  // everyday-object detector, which every project can use (with the
+  // detection blocks again unless the project's own are those)
   const categoryByModelType = () => {
-    const workspaceStore = useWorkspaceStore()
-    const modelType = workspaceStore.projectType
-    if (modelType == "IMAGE_CLASSIFICATION") {
-      return blockAIImageClassification
-    }
-    if (modelType == "OBJECT_DETECTION") {
-      return blockAIObjectDetection
-    }
-    if (modelType == "VOICE_CLASSIFICATION") {
-      return blockAIVoiceClassification
-    }
+    const { extension } = useWorkspaceStore()
+    const blocks = isHasAI() ? AI_BLOCKS[extension?.blocks] : null
+    const own = blocks ? blocks(xmlText(localized(extension.title))) : ""
 
-    return ""
+    return own + blockAIEverydayObjects(!(blocks && extension.blocks === BLOCKS.DETECT))
   }
 
   return [
@@ -124,7 +134,7 @@ export default function () {
         },
       ],
     },
-    isHasAI() ?
+    true ?
       {
         name: t("toolbox.category.ai"),
         color: "#5ba58c",

@@ -1,0 +1,119 @@
+// What the IDE knows about each type of AI model (extensions/*/config.js)
+// and about the boards that run them (boards/*/index.js). Code that depends
+// on the type of a project or on the board asks here, so a new type or a
+// new board is a matter of config files, not of ids compared in code.
+//
+// The fields of an extension's config.js that this file reads:
+// - training: how its models are trained, in the order the Train page
+//   offers them (TRAINING). A new project starts with the first one its
+//   board runs. Without it: on Colab.
+// - web: true when the simulator in the IDE runs its models.
+// - landmark: what a model trained in the browser looks at, one of
+//   LANDMARK_KINDS in src/engine/landmarks/detectors.js.
+// - dataset: how its pictures or sounds go into a project file (DATASET).
+// - blocks: which AI blocks of the board's toolbox its programs use (BLOCKS).
+// - order: its place in the list of model types (lowest first).
+// And of a board's index.js:
+// - aiModels: { [extension id]: [training methods] }, the types of model
+//   the board runs by itself and, for each, the methods whose models it runs.
+
+export const TRAINING = Object.freeze({
+  BROWSER: 'browser', // features and a small classifier, trained in the IDE
+  COLAB: 'colab', // a CNN trained on the Colab server
+})
+
+export const DATASET = Object.freeze({
+  IMAGES: 'images', // pictures with one label each
+  OBJECTS: 'objects', // pictures with labelled boxes
+  VOICE: 'voice', // recorded sounds with one label each
+})
+
+export const BLOCKS = Object.freeze({
+  CLASSIFY: 'classify',
+  DETECT: 'detect',
+  VOICE: 'voice',
+})
+
+const registry = new Map()
+
+// main.js hands over every extension it loaded
+export function registerExtensions(list) {
+  registry.clear()
+  for (const extension of list || []) registry.set(extension.id, extension)
+}
+
+export function extensionById(id) {
+  return registry.get(id) || null
+}
+
+function idOf(extension) {
+  return typeof extension === 'string' ? extension : extension?.id
+}
+
+export function trainingMethods(extension) {
+  const methods = extension?.training
+
+  return Array.isArray(methods) && methods.length ? methods : [TRAINING.COLAB]
+}
+
+// the training methods whose models this board runs for this type
+export function boardMethods(board, extension) {
+  const listed = board?.aiModels?.[idOf(extension)]
+
+  return Array.isArray(listed) ? listed : []
+}
+
+// whether the board runs models of this type (of this method, when given)
+export function boardRuns(board, extension, method) {
+  const methods = boardMethods(board, extension)
+
+  return method ? methods.includes(method) : methods.length > 0
+}
+
+export function webRuns(extension) {
+  return extension?.web === true
+}
+
+// where the models of this type can run for a project on this board
+export function whereItRuns(extension, board) {
+  return { board: boardRuns(board, extension), web: webRuns(extension) }
+}
+
+// The types a project on this board can choose, in their order. A type
+// whose models run neither on this board nor on the web is left out.
+export function typesFor(board, extensions) {
+  return (extensions || [])
+    .filter(extension => {
+      const where = whereItRuns(extension, board)
+
+      return where.board || where.web
+    })
+    .sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER))
+}
+
+// how a new project of this type on this board starts training
+export function defaultMethod(extension, board) {
+  const methods = trainingMethods(extension)
+
+  return methods.find(method => boardRuns(board, extension, method)) || methods[0]
+}
+
+// The method of a model designer config, or null when the designer has not
+// made one yet. Configs saved before the method had a name say
+// pipeline "landmark" for the browser.
+export function trainingMethodOf(trainConfig) {
+  if (!trainConfig || !Object.keys(trainConfig).length) return null
+  if (trainConfig.method) return trainConfig.method
+
+  return trainConfig.pipeline === 'landmark' ? TRAINING.BROWSER : TRAINING.COLAB
+}
+
+// the method in use: the designer's, else where a new project starts
+export function currentMethod(trainConfig, extension, board) {
+  return trainingMethodOf(trainConfig) || defaultMethod(extension, board)
+}
+
+// what a model trained in the browser looks at; null for the other methods
+export function landmarkFor(extension, method) {
+  return method === TRAINING.BROWSER ? extension?.landmark || null : null
+}

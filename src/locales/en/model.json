@@ -1,4 +1,5 @@
 {
   "uploadSuccess": "Model uploaded successfully",
-  "uploadFailed": "Model upload failed"
+  "uploadFailed": "Model upload failed",
+  "simOnly": "This landmark model works only in the simulator: mAI (V831) has no landmark models. Use mAI Plus or the simulator."
 }

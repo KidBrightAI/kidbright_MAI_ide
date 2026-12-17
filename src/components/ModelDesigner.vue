@@ -1,35 +1,32 @@
-<template>  
-  <BaklavaEditor :view-model="baklava" />    
-  <div style="position: absolute; top: 90px;">
-    <VBtn
-      class="me-2 ms-4"
-      size="small"
-      icon="mdi-refresh"
-      @click="resetToDefault"
-    />
-    <VBtn
-      class="mx-1"
-      size="small"
-      icon="mdi-download"
-      @click="downloadGraph"
-    />
-    <VBtn
-      class="mx-1"
-      size="small"
-      icon="mdi-upload"
-      @click="uploadGraph"
-    />
-    <VBtn
-      class="mx-1"
-      size="small"
-      icon="mdi-graph"
-      @click="testCompute"
-    />
+<template>
+  <div class="model-designer">
+    <BaklavaEditor :view-model="baklava" />
+    <!-- just under the toolbar above, however many rows the toolbar takes -->
+    <div class="model-designer__tools">
+      <VTooltip
+        v-for="(tool, i) in tools"
+        :key="tool.icon"
+        location="bottom"
+        :text="tool.label"
+      >
+        <template #activator="{ props }">
+          <VBtn
+            v-bind="props"
+            :class="i === 0 ? 'me-2 ms-4' : 'mx-1'"
+            size="small"
+            :icon="tool.icon"
+            :aria-label="tool.label"
+            @click="tool.run"
+          />
+        </template>
+      </VTooltip>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { useWorkspaceStore } from '@/store/workspace'
+import { useI18n } from "vue-i18n"
 import { BaklavaEditor, useBaklava } from "@baklavajs/renderer-vue"
 import { DependencyEngine } from "@baklavajs/engine"
 import "@baklavajs/themes/dist/syrup-dark.css"
@@ -49,9 +46,13 @@ import { Conv2dNode } from "@/nodes/layers/conv2d"
 import { DenseNode } from "@/nodes/layers/dense"
 import { FlattenNode } from "@/nodes/layers/flatten"
 import { MaxPooling2DNode } from "@/nodes/layers/maxpooling2d"
+import { LandmarkInputNode } from "@/nodes/inputs/landmark-input"
+import { FeatureClassifierNode } from "@/nodes/models/feature-classifier"
+import { currentMethod, TRAINING } from "@/engine/extensions"
 
 
 const workspaceStore = useWorkspaceStore()
+const { t } = useI18n()
 const baklava = useBaklava()
 const editor = baklava.editor
 const engine = new DependencyEngine(editor)
@@ -71,6 +72,12 @@ nodeInterfaceTypes.addTypes([modelInput, modelOutput, modelLayer])
 
 //register custom node
 editor.registerNodeType(InputNode, { category: "Input" })
+// named after what the project's model looks at when trained in the browser
+const looksAt = workspaceStore.extension?.landmark
+editor.registerNodeType(LandmarkInputNode, {
+  category: "Input",
+  ...(looksAt ? { title: t(`designer.node.looksAt.${looksAt}`) } : {}),
+})
 editor.registerNodeType(OutputNode, { category: "Output" })
 editor.registerNodeType(ClassificationOutputNode, { category: "Output" })
 editor.registerNodeType(ObjectDetectionOutputNode, { category: "Output" })
@@ -79,6 +86,7 @@ editor.registerNodeType(ObjectDetectionOutputNode, { category: "Output" })
 editor.registerNodeType(ImageClassificationNode, { category: "Model" })
 editor.registerNodeType(YoloNode, { category: "Model" })
 editor.registerNodeType(VoiceClassifyNode, { category: "Model" })
+editor.registerNodeType(FeatureClassifierNode, { category: "Model" })
 
 editor.registerNodeType(Conv2dNode, { category: "Layer" })
 editor.registerNodeType(DenseNode, { category: "Layer" })
@@ -103,7 +111,7 @@ const resetToDefault = ()=> {
   console.log("--- reset graph ---")
 
   //check props.graph is empty object
-  if(Object.keys(workspaceStore.defaultGraph).length !== 0){
+  if(Object.keys(workspaceStore.defaultGraph || {}).length !== 0){
     editor.load(workspaceStore.defaultGraph)
     refreshNodeTitles()
   }
@@ -150,12 +158,66 @@ const uploadGraph = () => {
   }
   input.click()
 }
-const saveGraph = async() => {
-  const graph = editor.save()
-  workspaceStore.graph = graph
-  let trainConfig = await computeGraph()
-  workspaceStore.trainConfig = trainConfig
+
+// Graph events can start several saves at once (replacing the nodes of a
+// pipeline fires one per node and connection). Run them one after another,
+// so the config of the last graph is the one that stays.
+let saving = Promise.resolve()
+const saveGraph = () => {
+  saving = saving.then(async () => {
+    const graph = editor.save()
+    workspaceStore.graph = graph
+    workspaceStore.trainConfig = await computeGraph()
+  }).catch(e => console.error("[designer] saving the graph failed", e))
+
+  return saving
 }
+
+// the renderer gives added nodes a position object; keep it reactive when there is one
+const placeNode = (node, x, y) => {
+  if (node.position) {
+    node.position.x = x
+    node.position.y = y
+  } else {
+    node.position = { x, y }
+  }
+}
+
+// Start the graph of a training method (src/engine/extensions.js): on
+// Colab, the extension's default graph (a CNN); in the browser, what the
+// model looks at and a classifier.
+const useMethod = async method => {
+  if (method !== TRAINING.BROWSER) {
+    resetToDefault()
+    await saveGraph()
+
+    return
+  }
+  const graph = editor.graph
+  for (const node of [...graph.nodes]) graph.removeNode(node)
+  const input = new LandmarkInputNode()
+  const classifier = new FeatureClassifierNode()
+  graph.addNode(input)
+  graph.addNode(classifier)
+  placeNode(input, 40, 220)
+  placeNode(classifier, 420, 140)
+  graph.addConnection(input.outputs.result, classifier.inputs.modelInput)
+  refreshNodeTitles()
+  await saveGraph()
+}
+
+const methodInUse = () => currentMethod(workspaceStore.trainConfig, workspaceStore.extension, workspaceStore.currentBoard)
+
+// start again with the graph of the method in use
+const resetCurrent = () => useMethod(methodInUse())
+
+// the buttons over the graph; computing the settings only helps developers
+const tools = computed(() => [
+  { icon: "mdi-refresh", label: t("designer.tools.reset"), run: resetCurrent },
+  { icon: "mdi-download", label: t("designer.tools.save"), run: downloadGraph },
+  { icon: "mdi-upload", label: t("designer.tools.open"), run: uploadGraph },
+  ...(import.meta.env.DEV ? [{ icon: "mdi-graph", label: t("designer.tools.compute"), run: () => testCompute() }] : []),
+])
 
 const testCompute = async()=>{
   let res = await computeGraph()
@@ -163,12 +225,10 @@ const testCompute = async()=>{
 }
 
 onMounted(async () => {
-  //check if workspaceStore is empty then load default graph or if emty then load graph or do nothing
-  if (Object.keys(workspaceStore.graph).length === 0) {
-    if(Object.keys(workspaceStore.defaultGraph).length !== 0){
-      editor.load(workspaceStore.defaultGraph)
-      refreshNodeTitles()
-    }
+  // the saved graph, or a new project's first one: that of the method it
+  // starts with (a model type trained only in the browser has no default graph)
+  if (Object.keys(workspaceStore.graph || {}).length === 0) {
+    await useMethod(methodInUse())
   } else {
     editor.load(workspaceStore.graph)
     refreshNodeTitles()
@@ -201,13 +261,14 @@ onMounted(async () => {
 
 //watch workspaceStore.defaultGraph
 watch(() => workspaceStore.defaultGraph, (newVal, oldVal) => {
-  if (Object.keys(newVal).length !== 0) {
+  if (Object.keys(newVal || {}).length !== 0) {
     editor.load(newVal)
     refreshNodeTitles()
   }
 })
 
 defineExpose({
+  useMethod,
   downloadGraph,
   uploadGraph,
   computeGraph,
@@ -245,5 +306,16 @@ $primary-color: #007e4e;
     width: 16px;
     height: 16px;
     top: calc(50% - 8px);    
+}
+.model-designer {
+  position: relative;
+  height: 100%;
+
+  &__tools {
+    position: absolute;
+    top: 16px;
+    left: 0;
+    z-index: 1;
+  }
 }
 </style>
