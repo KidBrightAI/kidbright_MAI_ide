@@ -502,12 +502,37 @@ if 'maix' not in sys.modules:
             pass
         return 10
 
+    # พารามิเตอร์ของคำสั่งวาดใน maix.image ตามลำดับ กับค่าตั้งต้น (None = ต้องมี) ให้ _MockImage._kmv_shape อ่าน
+    _KMV_WHITE = (255, 255, 255)
+    _KMV_TWO_POINTS = (('x1', None), ('y1', None), ('x2', None), ('y2', None), ('color', _KMV_WHITE), ('thickness', 1))
+
     class _MockImage:
         def __init__(self, *args, **kwargs):
             self.size = kwargs.get('size', (240, 240))
             self.color_index = None
+            self._kmv_shapes = []
             if 'color' in kwargs:
                 self.color_index = _kmv_rgb_to_color_index(kwargs['color'])
+        # จำสิ่งที่โปรแกรมวาดลงภาพนี้ในพิกัดของภาพ แล้ว disp.show() ส่งให้ IDE วาดทับภาพกล้องบนจอบอร์ด
+        # (src/engine/kmv/screen-shapes.js) เพราะจอบอร์ดในซิมแสดงภาพกล้องสด ไม่ใช่ภาพที่โปรแกรมส่งไปแสดง
+        # อ่านค่าไม่ได้ก็ข้ามไปเงียบ ๆ เหมือน mock เดิม โปรแกรมจึงไม่หยุดเพราะซิม
+        def _kmv_shape(self, kind, params, args, kwargs):
+            try:
+                shape = {'kind': kind}
+                for i, (name, default) in enumerate(params):
+                    value = kwargs.get(name, args[i] if i < len(args) else default)
+                    if value is None:
+                        return self
+                    shape[name] = value
+                color = shape.pop('color')
+                for name in [n for n in shape if n != 'kind']:
+                    shape[name] = float(shape[name])
+                ok = isinstance(color, (tuple, list)) and len(color) >= 3
+                shape['color'] = [int(c) for c in (color if ok else _KMV_WHITE)[:3]]
+                self._kmv_shapes.append(shape)
+            except Exception:
+                pass
+            return self
         def draw_string(self, *args, **kwargs):
             try:
                 import js
@@ -522,14 +547,24 @@ if 'maix' not in sys.modules:
             except Exception:
                 pass
             return self
-        def draw_line(self, *args, **kwargs): return self
-        def draw_rectangle(self, *args, **kwargs): return self
+        def draw_line(self, *args, **kwargs):
+            return self._kmv_shape('line', _KMV_TWO_POINTS, args, kwargs)
+        def draw_arrow(self, *args, **kwargs):
+            return self._kmv_shape('arrow', _KMV_TWO_POINTS, args, kwargs)
+        # V831 (MaixPy3): มุมสองมุม x1, y1, x2, y2
+        def draw_rectangle(self, *args, **kwargs):
+            return self._kmv_shape('box', _KMV_TWO_POINTS, args, kwargs)
+        # MaixCAM: มุมซ้ายบน กว้าง สูง
         def draw_rect(self, *args, **kwargs):
             if 'color' in kwargs:
                 self.color_index = _kmv_rgb_to_color_index(kwargs['color'])
-            return self
-        def draw_circle(self, *args, **kwargs): return self
-        def draw_ellipse(self, *args, **kwargs): return self
+            return self._kmv_shape('rect', (('x', None), ('y', None), ('w', None), ('h', None), ('color', _KMV_WHITE), ('thickness', 1)), args, kwargs)
+        def draw_circle(self, *args, **kwargs):
+            return self._kmv_shape('circle', (('x', None), ('y', None), ('radius', None), ('color', _KMV_WHITE), ('thickness', 1)), args, kwargs)
+        def draw_ellipse(self, *args, **kwargs):
+            return self._kmv_shape('ellipse', (('x', None), ('y', None), ('a', None), ('b', None), ('angle', 0), ('start', 0), ('end', 360), ('color', _KMV_WHITE), ('thickness', 1)), args, kwargs)
+        def draw_cross(self, *args, **kwargs):
+            return self._kmv_shape('cross', (('x', None), ('y', None), ('color', _KMV_WHITE), ('size', 5), ('thickness', 1)), args, kwargs)
         def resize(self, *args, **kwargs): return self
         def crop(self, *args, **kwargs): return self
         def rotate(self, *args, **kwargs): return self
@@ -638,6 +673,18 @@ if 'maix' not in sys.modules:
                     c_idx = getattr(img, 'color_index', None)
                     if c_idx is not None:
                         js.writePinToKMV('DISPLAY_COLOR', str(c_idx))
+            except Exception:
+                pass
+            # สิ่งที่โปรแกรมวาดลงภาพนี้ (_MockImage._kmv_shape) ให้ IDE วาดทับภาพกล้องบนจอบอร์ด
+            # (show_shapes ใน src/engine/kmv/ai/sim-ai.js) ภาพที่ไม่ได้วาดอะไรล้างของเดิม เหมือนบอร์ดที่แสดงภาพใหม่ทับ
+            try:
+                import js, json
+                kmv = getattr(js, 'kmv', None)
+                if kmv is not None and len(args) > 0:
+                    fields = vars(args[0])
+                    size = fields.get('size')
+                    w, h = size[:2] if isinstance(size, (tuple, list)) and len(size) >= 2 else (self.w, self.h)
+                    kmv.show_shapes(json.dumps(fields.get('_kmv_shapes', [])), int(w), int(h))
             except Exception:
                 pass
         def fill(self, *args, **kwargs):

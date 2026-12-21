@@ -7,6 +7,7 @@ import { toast } from 'vue3-toastify'
 import { ideWebcamFrames } from './ide-webcam-frames'
 import { VisionRuntime } from './vision'
 import { drawLandmarks } from '@/engine/landmarks/skeleton'
+import { drawShapes, parseShapes } from '@/engine/kmv/screen-shapes'
 import aiSource from '@/engine/kmv/py/kmv_ai.py?raw'
 import { readSimModel } from '@/engine/model-formats'
 import { isReadyModel } from '@/engine/extensions'
@@ -87,6 +88,9 @@ kmvVision.onMissing = () => {
   toast.info(t('simulator.noSimModel'))
 }
 
+// รูปที่โปรแกรมวาดลงภาพล่าสุดที่สั่งแสดง (show_shapes) ล้างทุกครั้งที่เริ่มรันใหม่ (prepareSimAi)
+let shown = null
+
 // ฟังก์ชันที่ kmv_ai.py เรียก ค่าที่คืนเป็น string หรือตัวเลขเพื่อให้ Pyodide แปลงง่าย
 export const simAi = {
   // 1 = KidBright mAI (V831), 2 = KidBright mAI Plus (MaixCAM) เหมือนเลขบอร์ดของ KMV
@@ -126,12 +130,21 @@ export const simAi = {
   ai_draw() {
     kmvVision.markDrawn()
   },
+
+  // disp.show(ภาพ) ในซิม (_MockDisplay ใน src/store/simulator.js): รูปที่โปรแกรมวาดลงภาพนั้น ในพิกัดของภาพ w × h
+  // อยู่บนจอจนกว่าจะแสดงภาพใหม่ ภาพที่ไม่ได้วาดอะไรจึงล้างรูปเดิม เหมือนบอร์ดจริงที่แสดงภาพใหม่ทับ
+  show_shapes(json, w, h) {
+    const shapes = parseShapes(json)
+    shown = shapes.length && w > 0 && h > 0 ? { shapes, w: Number(w), h: Number(h) } : null
+  },
 }
 
 // หน้า KMV เรียกทุกครั้งที่ส่งภาพกล้องขึ้นจอบอร์ด (getIDEWebcamFrameSource ใน src/static/KMV/index.html)
-// ด้วย canvas ขนาด w × h ของจอ: วาดจุดมือ หน้า หรือร่างกายลงไปเมื่อโปรแกรมใช้บล็อกวาดจุด
-// บนบอร์ดจริงจุดถูกวาดลงภาพก่อนแสดง (classifier_runtime.py) ซิมวาดลงภาพกล้องที่ขึ้นจอแทน เพราะ mock ภาพของซิมวาดเส้นไม่ได้
+// ด้วย canvas ขนาด w × h ของจอ: วาดรูปที่โปรแกรมวาดลงภาพ (กรอบของสิ่งที่ตรวจจับได้ เส้น วงกลม)
+// และจุดมือ หน้า หรือร่างกายเมื่อโปรแกรมใช้บล็อกวาดจุด
+// บนบอร์ดจริงทั้งหมดนี้ถูกวาดลงภาพก่อนแสดง ซิมวาดลงภาพกล้องที่ขึ้นจอแทน เพราะจอบอร์ดในซิมแสดงภาพกล้องสด ไม่ใช่ภาพจาก disp.show()
 export function drawOnScreen(ctx, w, h) {
+  if (shown) drawShapes(ctx, shown.shapes, { kx: w / shown.w, ky: h / shown.h })
   const view = kmvVision.screenView()
   if (!view || !view.w || !view.h) return
   drawLandmarks(ctx, view, { kx: w / view.w, ky: h / view.h, minRadius: 1 })
@@ -159,6 +172,7 @@ export async function prepareSimAi(pyodide, rawCode) {
   }
   kmvVision.reset()
   for (const runtime of pretrained.values()) runtime.reset()
+  shown = null
 
   // บล็อก AI ที่ใช้โมเดลของโปรเจค: รู้ก่อนเริ่มว่าโปรเจคมีโมเดลไหม ผลครั้งแรกจึงตรงกับรอบที่เหลือ
   // โมเดลที่ไม่ต้องเทรน (Detector("coco80", ...)) ไม่นับ เพราะมีไฟล์เสมอและไม่ต้องเตือนว่าโปรเจคไม่มีโมเดล

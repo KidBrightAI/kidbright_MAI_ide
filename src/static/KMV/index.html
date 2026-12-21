@@ -670,7 +670,8 @@
       }
       _ideWebcamResizeCtx.drawImage(v, 0, 0, w, h);
 
-      // ให้ IDE วาดทับภาพก่อนขึ้นจอบอร์ด เช่น จุดของมือเมื่อโปรแกรมใช้บล็อกวาดจุด (drawOnScreen ใน src/engine/kmv/ai/sim-ai.js)
+      // ให้ IDE วาดทับภาพก่อนขึ้นจอบอร์ด: รูปที่โปรแกรมวาดลงภาพ เช่น กรอบของสิ่งที่ตรวจจับได้ และจุดของมือเมื่อโปรแกรมใช้บล็อกวาดจุด
+      // (drawOnScreen ใน src/engine/kmv/ai/sim-ai.js)
       try {
         var ideKmv = window.parent && window.parent.kmv;
         if (ideKmv && typeof ideKmv.drawOnScreen === "function") ideKmv.drawOnScreen(_ideWebcamResizeCtx, w, h);
