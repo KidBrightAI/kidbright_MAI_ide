@@ -24,6 +24,10 @@
 //   the board runs by itself and, for each, the methods whose models it runs.
 // - aiBlocks: the kinds of AI blocks its toolbox has (BLOCKS); a type whose
 //   blocks it does not have is not offered on it, even in the simulator.
+// - readyModels: { [pretrained name]: [files] }, the files of a model a type
+//   comes with that the board does not have: the IDE fetches them from where
+//   they are published and sends them with the program
+//   (src/engine/protocols/base.js). A board without the entry has the model.
 
 export const TRAINING = Object.freeze({
   BROWSER: 'browser', // features and a small classifier, trained in the IDE
@@ -40,7 +44,8 @@ export const DATASET = Object.freeze({
 export const BLOCKS = Object.freeze({
   CLASSIFY: 'classify',
   DETECT: 'detect',
-  EVERYDAY_OBJECTS: 'everydayObjects', // the detect blocks with the ready-made detector
+  EVERYDAY_OBJECTS: 'everydayObjects', // the detect blocks with the ready-made detector (80 COCO classes)
+  EVERYDAY_OBJECTS_20: 'everydayObjects20', // the same with the V831's ready-made detector (20 VOC classes)
   VOICE: 'voice',
 })
 
@@ -143,8 +148,9 @@ export function blockWords(extension, block) {
 }
 
 // The model a type comes with, as the project keeps it (workspace model),
-// or null for a type that is trained. Nothing to upload or save with the
-// project: the board has it (MaixPy's own models) and so has the IDE.
+// or null for a type that is trained. Nothing to save with the project:
+// the board has it (MaixPy's own models) or the IDE sends it with the
+// program (a board's readyModels), and the simulator has its own copy.
 export const READY_MODEL = 'pretrained'
 
 export function readyModel(extension) {

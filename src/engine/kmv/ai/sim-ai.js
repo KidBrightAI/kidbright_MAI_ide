@@ -11,18 +11,23 @@ import { drawShapes, parseShapes } from '@/engine/kmv/screen-shapes'
 import aiSource from '@/engine/kmv/py/kmv_ai.py?raw'
 import { readSimModel } from '@/engine/model-formats'
 import { isReadyModel } from '@/engine/extensions'
+import { VOC20_IN_COCO80 } from '@/engine/ready-models'
 import { t } from '@/plugins/i18n'
 import { useWorkspaceStore } from '@/store/workspace'
 
 export const kmvVision = new VisionRuntime({ camera: ideWebcamFrames })
 
-// โมเดลที่ไม่ต้องเทรน เรียกด้วยชื่อแทน hash ของโปรเจค (บล็อก maix3_nn_yolo_load_coco)
-// บนบอร์ดเป็นโมเดลที่มากับ MaixPy ใน /root/models ส่วนในซิมเป็นไฟล์ ONNX ตัวเดียวกันที่แจกไปกับ IDE
+const YOLO11N = '/src/static/ml/models/yolo11n.onnx'
+const YOLO11N_INFO = { projectType: 'OBJECT_DETECTION', modelType: 'yolo11n', boardId: 'kidbright-mai-plus' }
+
+// โมเดลที่ไม่ต้องเทรน เรียกด้วยชื่อแทน hash ของโปรเจค (บล็อก maix3_nn_yolo_load_coco, maix3_nn_yolo_load_voc)
+// - coco80: บน mAI Plus เป็นโมเดลที่มากับ MaixPy ใน /root/models ส่วนในซิมเป็นไฟล์ ONNX ตัวเดียวกันที่แจกไปกับ IDE
+// - voc20: บน V831 เป็น YOLOv2 20 ชนิดที่ IDE ส่งลงบอร์ด (readyModels ใน boards/kidbright-mai/index.js)
+//   ซึ่งมีแต่ไฟล์ int8 ของ NPU ที่เบราว์เซอร์รันไม่ได้ ซิมจึงใช้ YOLO11n ตัวเดียวกับ coco80
+//   แต่ให้เห็นเฉพาะ 20 ชนิดนั้นด้วยชื่อและเลขเดียวกับบอร์ด ซิมอาจเจอของมากกว่าบอร์ดเล็กน้อย
 export const PRETRAINED = Object.freeze({
-  coco80: Object.freeze({
-    url: '/src/static/ml/models/yolo11n.onnx',
-    info: Object.freeze({ projectType: 'OBJECT_DETECTION', modelType: 'yolo11n', boardId: 'kidbright-mai-plus' }),
-  }),
+  coco80: Object.freeze({ url: YOLO11N, info: Object.freeze({ ...YOLO11N_INFO }) }),
+  voc20: Object.freeze({ url: YOLO11N, info: Object.freeze({ ...YOLO11N_INFO, classes: VOC20_IN_COCO80 }) }),
 })
 
 const pretrained = new Map()
@@ -176,5 +181,6 @@ export async function prepareSimAi(pyodide, rawCode) {
 
   // บล็อก AI ที่ใช้โมเดลของโปรเจค: รู้ก่อนเริ่มว่าโปรเจคมีโมเดลไหม ผลครั้งแรกจึงตรงกับรอบที่เหลือ
   // โมเดลที่ไม่ต้องเทรน (Detector("coco80", ...)) ไม่นับ เพราะมีไฟล์เสมอและไม่ต้องเตือนว่าโปรเจคไม่มีโมเดล
-  if (/\bClassifier\(|\bDetector\(\s*"(?!coco80")/.test(rawCode || '')) await kmvVision.prepare()
+  const ready = Object.keys(PRETRAINED).map(name => `${name}"`).join('|')
+  if (new RegExp(`\\bClassifier\\(|\\bDetector\\(\\s*"(?!${ready})`).test(rawCode || '')) await kmvVision.prepare()
 }

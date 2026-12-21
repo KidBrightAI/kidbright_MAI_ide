@@ -110,6 +110,34 @@ _boxes = []
   return 'print("yolo loaded")\n'
 }
 
+// Everyday objects, no training: a model a type comes with, loaded by its
+// name instead of a project model hash, its labels in model order from
+// src/engine/ready-models.js (readyLabels).
+// - voc20: YOLOv2 on the 20 VOC classes; the IDE sends it to /root/model
+//   with the program (readyModels in boards/kidbright-mai/index.js) and
+//   detector_runtime.py knows its anchors
+// - coco80: YOLO11n on the 80 COCO classes runs in the simulator only (the
+//   V831's NPU cannot run YOLO11); the IDE does not send such a program to
+//   the board (src/engine/protocols/base.js)
+const _readyDetector = (generator, name) => {
+  generator.definitions_['detector_import'] = 'from detector_runtime import Detector'
+  generator.definitions_['detector_init'] = `
+_yolo_labels = [${readyLabels[name].map(label => JSON.stringify(label)).join(', ')}]
+_yolo = Detector("${name}", _yolo_labels)
+_boxes = []
+`
+
+  return 'print("yolo loaded")\n'
+}
+
+python.pythonGenerator.forBlock['maix3_nn_yolo_load_voc'] = function (block, generator) {
+  return _readyDetector(generator, 'voc20')
+}
+
+python.pythonGenerator.forBlock['maix3_nn_yolo_load_coco'] = function (block, generator) {
+  return _readyDetector(generator, 'coco80')
+}
+
 python.pythonGenerator.forBlock['maix3_nn_yolo_detect'] = function (block, generator) {
   const value_image = generator.valueToCode(block, 'image', python.Order.ATOMIC)
   const number_nms = block.getFieldValue('nms')

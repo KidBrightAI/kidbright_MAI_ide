@@ -60,6 +60,7 @@
   "KB_MAI_MAIX3_NN_YOLO_GET_OPT_Y2": "y2",
   "KB_MAI_MAIX3_NN_YOLO_GET_RESULT_ARRAY": "ผลการตรวจจับทั้งหมด",
   "KB_MAI_MAIX3_NN_YOLO_LOAD": "โหลดโมเดลตรวจจับวัตถุ",
+  "KB_MAI_MAIX3_NN_YOLO_LOAD_EVERYDAY": "โหลดโมเดลตรวจจับสิ่งของทั่วไป",
   "KB_MAI_MAIX3_SET_DISPLAY_COLOR": "ตั้งค่าสีจอแสดงผล %1",
   "KB_MAI_MAIX4_CAMERA_CAPTURE": "ถ่ายภาพจากกล้อง",
   "KB_MAI_MAIX4_CAMERA_CAPTURE_TOOLTIP": "ถ่ายภาพหนึ่งภาพจากกล้อง",

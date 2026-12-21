@@ -66,6 +66,22 @@ test('YOLO11: threshold, best class, centre to corner, nms', () => {
   assert.deepEqual(decodeYolo11(out, { conf: 0.5, labels: ['cat'] }).map(b => b.label), ['cat'], 'MaixCAM skips classes without a label')
 })
 
+test('YOLO11 standing in for a smaller model: only its classes, numbered and named its way', () => {
+  // model classes 0 bird, 1 cup, 2 cat; the smaller model knows cat (0) and bird (1)
+  const out = yoloOutput([
+    { cx: 100, cy: 100, w: 40, h: 20, scores: [0.2, 0.9, 0.7] }, // a cup, but also a likely cat: the cat counts
+    { cx: 200, cy: 50, w: 10, h: 10, scores: [0.6, 0.1, 0.1] }, // a bird
+    { cx: 10, cy: 10, w: 5, h: 5, scores: [0.1, 0.95, 0.1] }, // only a cup: not a thing the smaller model finds
+  ], 3)
+  const boxes = decodeYolo11(out, { conf: 0.5, iou: 0.45, labels: ['cat', 'bird'], classes: [2, 0] })
+  assert.deepEqual(boxes.map(b => [b.class_id, b.label, b.x]), [[0, 'cat', 80], [1, 'bird', 195]])
+  assert.ok(close(boxes[0].score, 0.7))
+
+  // the spec of such a model carries the classes to the decoder
+  assert.deepEqual(modelSpec({ projectType: 'OBJECT_DETECTION', modelType: 'yolo11n', boardId: 'kidbright-mai-plus', classes: [2, 0] }).classes, [2, 0])
+  assert.equal(modelSpec({ projectType: 'OBJECT_DETECTION', modelType: 'yolo11n', boardId: 'kidbright-mai-plus' }).classes, undefined)
+})
+
 test('slim_yolo_v2 matches the server post-processing (fixture from models/slim_yolo_v2.py)', () => {
   // made by __tests__/make_slim_fixture.py from origin/main of the training server
   const fx = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures-slim-yolo-v2.json'), 'utf8'))

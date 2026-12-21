@@ -32,7 +32,8 @@ export function parseMud(text) {
 
 // บอร์ดจริง: V831 จำแนกภาพ 224 × 224 จากกล้องที่ตั้งไว้ 224 × 224 และไม่ทำ softmax
 // MaixCAM: nn.Classifier ครอปกลาง (FIT_COVER) และทำ softmax, nn.YOLO11 ย่อแบบคงสัดส่วนเติมขอบดำ (FIT_CONTAIN)
-export function modelSpec({ projectType, modelType, boardId, mud } = {}) {
+// classes: เลข class ของโมเดลที่ให้เห็น (โมเดลที่ไม่ต้องเทรนซึ่งซิมแทนด้วยโมเดลที่รู้จักมากกว่า, PRETRAINED ใน sim-ai.js)
+export function modelSpec({ projectType, modelType, boardId, mud, classes } = {}) {
   const plus = boardId === 'kidbright-mai-plus'
   const norm = plus ? parseMud(mud) : null
   if (projectType === 'IMAGE_CLASSIFICATION') {
@@ -43,7 +44,7 @@ export function modelSpec({ projectType, modelType, boardId, mud } = {}) {
   if (projectType !== 'OBJECT_DETECTION') return null
   if (modelType === 'slim_yolo_v2') return { task: 'detect', decoder: 'slim_yolo_v2', pre: { w: 224, h: 224, ...HALF, fit: 'stretch' } }
   if (typeof modelType === 'string' && modelType.startsWith('yolo11')) {
-    return { task: 'detect', decoder: 'yolo11', pre: { w: 320, h: 224, ...(norm || UNIT), fit: 'letterbox', pad: 0 } }
+    return { task: 'detect', decoder: 'yolo11', classes, pre: { w: 320, h: 224, ...(norm || UNIT), fit: 'letterbox', pad: 0 } }
   }
 
   return null
@@ -57,7 +58,7 @@ function firstOutput(outputs) {
 }
 
 function decodeBoxes(spec, outputs, opts) {
-  if (spec.decoder === 'yolo11') return decodeYolo11(firstOutput(outputs), opts)
+  if (spec.decoder === 'yolo11') return decodeYolo11(firstOutput(outputs), { ...opts, classes: spec.classes })
 
   return decodeSlimYoloV2(firstOutput(outputs), opts)
 }

@@ -46,16 +46,43 @@ export default {
   // (src/engine/extensions.js). MaixPy3 on the V831 has no hand, face or body
   // models and no ImageNet features, so a model trained in the browser
   // (model.json) runs only in the simulator: hand pose, body pose and face
-  // mesh projects are tagged "on the web" only.
+  // mesh projects are tagged "on the web" only. So are the 80 kinds of
+  // everyday objects (YOLO11n, which the V831's NPU cannot run); the board
+  // runs the 20 kinds.
   aiModels: {
     IMAGE_CLASSIFICATION: ["colab"],
     OBJECT_DETECTION: ["colab"],
     VOICE_CLASSIFICATION: ["colab"],
+    EVERYDAY_OBJECTS_20: ["pretrained"],
   },
 
-  // the kinds of AI blocks this board's toolbox has (toolbox.js, AI_BLOCKS);
-  // no everyday-object detector, which is a MaixCAM model
-  aiBlocks: ["detect", "classify", "voice"],
+  // the kinds of AI blocks this board's toolbox has (toolbox.js, AI_BLOCKS)
+  aiBlocks: ["detect", "classify", "voice", "everydayObjects", "everydayObjects20"],
+
+  // Ready-made models the board does not have: the IDE fetches each file,
+  // checks its size and SHA-256, and writes it to /root/model with the
+  // program when the board does not have a file of that size yet
+  // (src/engine/protocols/base.js). voc20 is YOLOv2 on the 20 VOC classes
+  // for the V831's NPU, the 20-class model Sipeed's MaixPy3 docs link
+  // (wiki.sipeed.com, MaixPy3 YOLO page, 2022-03-29), fetched from its
+  // author's repository at a fixed commit. That repository states no
+  // license: ask its author before a release.
+  readyModels: {
+    voc20: [
+      {
+        name: "voc20.param",
+        url: "https://raw.githubusercontent.com/Abandon-ht/MaixII-Dock_model/860662fd50e05db7200c686f6172e8c17fecbb3e/nn_yolo2/yolo2_20class_awnn.param",
+        size: 3441,
+        sha256: "6d2a10480cb81fc523202b49fab9ba968e563153bd52a643aae5b79170c42229",
+      },
+      {
+        name: "voc20.bin",
+        url: "https://raw.githubusercontent.com/Abandon-ht/MaixII-Dock_model/860662fd50e05db7200c686f6172e8c17fecbb3e/nn_yolo2/yolo2_20class_awnn.bin",
+        size: 11866984,
+        sha256: "e2c118bec0cea976d00e771a6ef0b0eba98faf07c80c7b0d0e31272bb23291cc",
+      },
+    ],
+  },
 
   // V831 support matrix (what this board has been tested with):
   //   Image   — ResNet-18 (default) runs end-to-end at ~16.5 fps on the AWNN

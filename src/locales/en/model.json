@@ -1,5 +1,8 @@
 {
   "uploadSuccess": "Model uploaded successfully",
   "uploadFailed": "Model upload failed",
-  "simOnly": "This landmark model works only in the simulator: mAI (V831) has no landmark models. Use mAI Plus or the simulator."
+  "simOnly": "This landmark model works only in the simulator: mAI (V831) has no landmark models. Use mAI Plus or the simulator.",
+  "simOnlyReady": "This model works only in the simulator: mAI (V831) cannot run the 80-kind model. To use the board, change the type to everyday object detection, 20 kinds.",
+  "readySending": "Sending the model to the board; the first time takes a moment",
+  "readyFailed": "Could not send the model to the board. Check the internet connection and try again."
 }

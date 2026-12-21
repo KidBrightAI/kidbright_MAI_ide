@@ -3,24 +3,34 @@ import { t } from "@/plugins/i18n"
 import { useWorkspaceStore } from "@/store/workspace"
 import { usePluginStore } from "@/store/plugin"
 import { LandmarkJson, pickByType } from "@/engine/model-formats"
-import { appPath } from "@/engine/board-paths"
+import { appPath, modelPath } from "@/engine/board-paths"
 import { boardRuns, isReadyModel, TRAINING } from "@/engine/extensions"
+import { fetchReadyFile } from "@/engine/ready-models"
 
-// A model trained in the browser (model.json) runs on a board only when the
-// board's config lists the browser method for the project's type of model
-// (aiModels in boards/*/index.js; MaixPy3 on the V831 has no landmark
-// models, for one). Elsewhere it stays in the simulator: it is never
-// uploaded, and code that classifies with it is refused with a message
-// instead of failing on the board.
-function simOnlyModel() {
+// A model trained in the browser (model.json) or one a type comes with runs
+// on a board only when the board's config lists that method for the
+// project's type of model (aiModels in boards/*/index.js: MaixPy3 on the
+// V831 has no landmark models, and its NPU cannot run YOLO11). Elsewhere it
+// stays in the simulator: it is never uploaded, and code that uses it is
+// refused with a message instead of failing on the board.
+function simOnlyMethod() {
   const workspaceStore = useWorkspaceStore()
+  const model = workspaceStore.model
+  const method = isReadyModel(model) ? TRAINING.PRETRAINED
+    : model?.type === LandmarkJson.typeTag ? TRAINING.BROWSER
+      : null
 
-  return workspaceStore.model?.type === LandmarkJson.typeTag
-    && !boardRuns(workspaceStore.currentBoard, workspaceStore.projectType, TRAINING.BROWSER)
+  return method && !boardRuns(workspaceStore.currentBoard, workspaceStore.projectType, method) ? method : null
 }
 
-function usesClassifier(code) {
-  return /\bclassifier_runtime\b/.test(String(code || ""))
+function simOnlyModel() {
+  return simOnlyMethod() !== null
+}
+
+// whether the program loads the project's model: a project has one model,
+// so any AI runtime it imports is that model's
+function usesModel(code) {
+  return /\b(classifier_runtime|detector_runtime)\b/.test(String(code || ""))
 }
 
 /**
@@ -174,8 +184,9 @@ export default class BoardProtocol {
    * has fundamentally different semantics.
    */
   async upload(code, writeStartup = false, fs) {
-    if (simOnlyModel() && usesClassifier(code)) {
-      toast.error(t("model.simOnly"))
+    const simOnly = simOnlyMethod()
+    if (simOnly && usesModel(code)) {
+      toast.error(t(simOnly === TRAINING.PRETRAINED ? "model.simOnlyReady" : "model.simOnly"))
 
       return false
     }
@@ -184,7 +195,7 @@ export default class BoardProtocol {
       await this.interrupt()
 
       const files = await this._buildFilesUpload(code, writeStartup)
-      await this.uploadModelIfNeeded(fs)
+      if ((await this.uploadModelIfNeeded(fs)) === false) return false
 
       for (const f of files) {
         console.log("upload file:", f.file)
@@ -206,8 +217,8 @@ export default class BoardProtocol {
     const workspaceStore = useWorkspaceStore()
     const model = workspaceStore.model
 
-    // a ready-made model is on the board already (MaixPy's own): nothing to send
-    if (!model || simOnlyModel() || isReadyModel(model)) return
+    if (!model || simOnlyModel()) return
+    if (isReadyModel(model)) return this.uploadReadyModel(model.hash)
 
     const Format = pickByType(model.type)
     const blobs = await Format.readFromFS(fs, workspaceStore.id)
@@ -222,6 +233,41 @@ export default class BoardProtocol {
       console.error("Model upload error:", e)
       toast.error(t("model.uploadFailed"))
     }
+  }
+
+  /**
+   * Send the files of a model a type comes with when the board's config
+   * lists them (readyModels in the board's index.js): each is fetched where it
+   * is published, checked, and written to the model folder, unless the
+   * board has a file of that size already. A board without the entry has
+   * the model (MaixPy's own). Returns false when a file could not be sent,
+   * so the program is not started without its model.
+   */
+  async uploadReadyModel(name) {
+    const files = useWorkspaceStore().currentBoard?.readyModels?.[name]
+    if (!Array.isArray(files) || !files.length) return true
+
+    let told = false
+    try {
+      for (const file of files) {
+        const remote = modelPath(file.name)
+        const stat = await this.statFile(remote).catch(() => null)
+        if (stat?.exists && stat.size === file.size) continue
+        if (!told) {
+          toast.info(t("model.readySending"))
+          told = true
+        }
+        await this.writeFile(remote, await fetchReadyFile(file))
+      }
+    } catch (e) {
+      console.error("Ready model upload error:", e)
+      toast.error(t("model.readyFailed"))
+
+      return false
+    }
+    if (told) toast.success(t("model.uploadSuccess"))
+
+    return true
   }
 
   // ========================================================== hooks (overridable)

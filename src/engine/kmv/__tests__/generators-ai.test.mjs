@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { READY_LABELS } from '../../ready-models.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
 
@@ -14,7 +15,7 @@ function loadGenerators(board, labels = ['dog', 'cat']) {
   const python = { pythonGenerator: { forBlock: {} }, Order: { ATOMIC: 0, CONDITIONAL: 15 } }
   const workspaceStore = { labels: labels.map(label => ({ label })), model: { hash: 'abc' } }
   // eslint-disable-next-line no-new-func
-  new Function('python', 'pythonGenerator', 'Blockly', 'workspaceStore', code)(python, python.pythonGenerator, {}, workspaceStore)
+  new Function('python', 'pythonGenerator', 'Blockly', 'workspaceStore', 'readyLabels', code)(python, python.pythonGenerator, {}, workspaceStore, READY_LABELS)
 
   return python.pythonGenerator.forBlock
 }
@@ -69,3 +70,18 @@ test('the everyday-object detector names the 80 COCO classes in model order and 
   // the project's detector and this one share _yolo and _boxes, so the detect and result blocks work with either
   assert.equal(gen.definitions_.detector_import, 'from detector_runtime import Detector')
 })
+
+test('the V831 loads its 20 kinds of everyday objects by name, and the 80 kinds for the simulator', () => {
+  const forBlock = loadGenerators('kidbright-mai', [])
+  for (const [type, name, count] of [['maix3_nn_yolo_load_voc', 'voc20', 20], ['maix3_nn_yolo_load_coco', 'coco80', 80]]) {
+    const gen = { definitions_: {}, valueToCode: () => '' }
+    forBlock[type]({ getFieldValue: () => '' }, gen)
+    const code = gen.definitions_.detector_init
+    assert.ok(code.includes(`_yolo = Detector("${name}", _yolo_labels)`), code)
+    const labels = JSON.parse(code.match(/_yolo_labels = (\[.*\])/)[1])
+    assert.equal(labels.length, count, type)
+    assert.deepEqual(labels, [...READY_LABELS[name]], `${type}: model order`)
+    assert.equal(gen.definitions_.detector_import, 'from detector_runtime import Detector')
+  }
+})
+

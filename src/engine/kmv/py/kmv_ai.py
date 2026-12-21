@@ -17,8 +17,8 @@ _state = {'installed': False}
 V831 = 1
 LIVE = ('loading', 'ready')
 
-# โมเดลที่ไม่ต้องเทรน เรียกด้วยชื่อแทน hash ของโปรเจค (detector_runtime.py บนบอร์ดใช้ชื่อเดียวกัน)
-PRETRAINED = ('coco80',)
+# โมเดลที่ไม่ต้องเทรน เรียกด้วยชื่อแทน hash ของโปรเจค (detector_runtime.py บนบอร์ดใช้ชื่อเดียวกัน, PRETRAINED ใน sim-ai.js)
+PRETRAINED = ('coco80', 'voc20')
 
 
 def _call(name, *args, default=None):

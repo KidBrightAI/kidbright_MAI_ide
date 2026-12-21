@@ -60,6 +60,7 @@
   "KB_MAI_MAIX3_NN_YOLO_GET_OPT_Y2": "y2",
   "KB_MAI_MAIX3_NN_YOLO_GET_RESULT_ARRAY": "get results",
   "KB_MAI_MAIX3_NN_YOLO_LOAD": "load object detection model",
+  "KB_MAI_MAIX3_NN_YOLO_LOAD_EVERYDAY": "load everyday object detection model",
   "KB_MAI_MAIX3_SET_DISPLAY_COLOR": "set display color %1",
   "KB_MAI_MAIX4_CAMERA_CAPTURE": "camera capture",
   "KB_MAI_MAIX4_CAMERA_CAPTURE_TOOLTIP": "Capture an image from the camera",

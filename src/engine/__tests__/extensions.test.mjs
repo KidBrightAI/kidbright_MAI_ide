@@ -110,10 +110,13 @@ test('the new-model list follows the board', () => {
   // in the extensions' order: the ready-made detector after detection, then the pose types
   assert.deepEqual(plus, ['IMAGE_CLASSIFICATION', 'OBJECT_DETECTION', 'EVERYDAY_OBJECTS', 'HAND_POSE', 'BODY_POSE', 'FACE_MESH', 'VOICE_CLASSIFICATION'])
 
-  // the V831 offers the pose types too, for the simulator, but its toolbox has no everyday-object blocks
-  assert.deepEqual(v831, plus.filter(id => id !== 'EVERYDAY_OBJECTS'))
+  // the V831 offers the pose types and the 80 kinds of everyday objects for
+  // the simulator, and its board runs the 20 kinds; mAI Plus has no 20 kinds
+  assert.deepEqual(v831, ['IMAGE_CLASSIFICATION', 'OBJECT_DETECTION', 'EVERYDAY_OBJECTS_20', 'EVERYDAY_OBJECTS', 'HAND_POSE', 'BODY_POSE', 'FACE_MESH', 'VOICE_CLASSIFICATION'])
   assert.deepEqual(whereItRuns(byId.EVERYDAY_OBJECTS, PLUS), { board: true, web: true })
-  assert.equal(boardHasBlocks(V831, byId.EVERYDAY_OBJECTS), false)
+  assert.deepEqual(whereItRuns(byId.EVERYDAY_OBJECTS, V831), { board: false, web: true })
+  assert.deepEqual(whereItRuns(byId.EVERYDAY_OBJECTS_20, V831), { board: true, web: true })
+  assert.equal(boardHasBlocks(PLUS, byId.EVERYDAY_OBJECTS_20), false)
 
   assert.deepEqual(whereItRuns(byId.HAND_POSE, PLUS), { board: true, web: true })
   assert.deepEqual(whereItRuns(byId.HAND_POSE, V831), { board: false, web: true })
@@ -234,7 +237,7 @@ test('a block says what the type of the project has it say', () => {
 test('every board lists the AI blocks its toolbox has', () => {
   for (const { folder, config } of boards) {
     const toolbox = fs.readFileSync(path.join(ROOT, 'boards', folder, 'toolbox.js'), 'utf8')
-    const kinds = [...toolbox.matchAll(/\[BLOCKS\.([A-Z_]+)\]:/g)].map(m => BLOCKS[m[1]])
+    const kinds = [...toolbox.matchAll(/\[BLOCKS\.([A-Z0-9_]+)\]:/g)].map(m => BLOCKS[m[1]])
     assert.deepEqual([...config.aiBlocks].sort(), kinds.sort(), `boards/${folder}: aiBlocks and AI_BLOCKS in toolbox.js`)
   }
 })
@@ -251,6 +254,28 @@ test('a type that comes with its model gives it to the project, and there is not
   const generators = fs.readFileSync(path.join(ROOT, 'boards/kidbright-mai-plus/blocks/generators_ai.js'), 'utf8')
   assert.ok(generators.includes(`Detector("${everyday.pretrained}", _yolo_labels)`))
   assert.ok(fs.readFileSync(path.join(ROOT, 'boards/kidbright-mai-plus/libs/detector_runtime.py'), 'utf8').includes(`"${everyday.pretrained}"`))
+  assert.deepEqual(readyModel(byId.EVERYDAY_OBJECTS_20), { name: 'voc20', type: READY_MODEL, hash: 'voc20' })
+  assert.ok(fs.readFileSync(path.join(ROOT, 'boards/kidbright-mai/libs/detector_runtime.py'), 'utf8').includes('"voc20"'))
+})
+
+test('a board sends the files of a ready-made model it does not have, named for its runtime', () => {
+  // the V831 gets the 20 kinds from where they are published; MaixPy on mAI Plus has its model
+  const files = V831.readyModels.voc20
+  assert.deepEqual(files.map(f => f.name).sort(), ['voc20.bin', 'voc20.param'], 'detector_runtime.py opens /root/model/<name>.param and .bin')
+  for (const f of files) {
+    assert.match(f.url, /^https:\/\/raw\.githubusercontent\.com\/Abandon-ht\/MaixII-Dock_model\/[0-9a-f]{40}\//, `${f.name}: a fixed commit`)
+    assert.ok(Number.isInteger(f.size) && f.size > 0, `${f.name}: size`)
+    assert.match(f.sha256, /^[0-9a-f]{64}$/, `${f.name}: sha256`)
+  }
+  assert.equal(PLUS.readyModels, undefined)
+
+  // every ready model a board runs is either on the board (no entry) or sent with the program
+  for (const { folder, config } of boards) {
+    for (const name of Object.keys(config.readyModels || {})) {
+      const type = extensions.find(e => e.config.pretrained === name)?.config
+      assert.ok(type && boardRuns(config, type, TRAINING.PRETRAINED), `boards/${folder}: readyModels.${name} is a model its board runs`)
+    }
+  }
 })
 
 test('code finds a type by its id', () => {

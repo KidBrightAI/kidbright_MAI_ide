@@ -68,16 +68,20 @@ export function toImageSpace(box, rect, src, outW, outH) {
 
 // YOLO11 จาก Ultralytics (ไม่มี NMS ในโมเดล): output [1, 4 + nc, N]
 // สี่แถวแรกคือ cx, cy, w, h เป็นพิกเซลของอินพุต แถวที่เหลือเป็นคะแนนของแต่ละ class ผ่าน sigmoid แล้ว
-export function decodeYolo11(output, { conf = 0.5, iou: iouThreshold = 0.45, labels } = {}) {
+// classes: เลข class ของโมเดลที่ให้เห็น เรียงตาม labels (class_id คือลำดับในรายการนี้)
+// ใช้เมื่อซิมแทนโมเดลของบอร์ดด้วยโมเดลที่รู้จักมากกว่า (voc20 ใน sim-ai.js)
+export function decodeYolo11(output, { conf = 0.5, iou: iouThreshold = 0.45, labels, classes } = {}) {
   const [, rows, n] = output.dims
   const data = output.data
-  const nc = rows - 4
+  const pick = Array.isArray(classes) && classes.length ? classes : null
+  const nc = pick ? pick.length : rows - 4
+  const row = pick ? c => 4 + pick[c] : c => 4 + c
   const boxes = []
   for (let i = 0; i < n; i++) {
     let best = 0
-    let score = data[4 * n + i]
+    let score = data[row(0) * n + i]
     for (let c = 1; c < nc; c++) {
-      const s = data[(4 + c) * n + i]
+      const s = data[row(c) * n + i]
       if (s > score) {
         score = s
         best = c

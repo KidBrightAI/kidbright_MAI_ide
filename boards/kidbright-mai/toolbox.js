@@ -6,12 +6,8 @@ import { hasPoints } from "@/engine/landmarks/skeleton"
 // a title must not break the toolbox XML
 const xmlText = text => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")
 
-// The AI blocks of each kind of model, under the name of the project's type
-// of model. Its extension says which kind it uses (`blocks` in its config).
-const AI_BLOCKS = {
-  [BLOCKS.DETECT]: label => `
-<label text="${label}"></label>
-<block type="maix3_nn_yolo_load"></block>
+// detect, then read the boxes: the same blocks for a trained detector and the everyday-object ones
+const blockAIDetectionUse = `
 <block type="maix3_nn_yolo_detect"></block>
 <block type="variables_set">
 <field name="VAR">detect_results</field>
@@ -35,7 +31,26 @@ const AI_BLOCKS = {
     <field name="VAR">obj</field>
   </block>
 </value>
-</block>`,
+</block>`
+
+// The AI blocks of each kind of model, under the name of the project's type
+// of model. Its extension says which kind it uses (`blocks` in its config).
+const AI_BLOCKS = {
+  [BLOCKS.DETECT]: label => `
+<label text="${label}"></label>
+<block type="maix3_nn_yolo_load"></block>
+${blockAIDetectionUse}`,
+
+  // the ready-made detectors, nothing to train: YOLOv2 on the 20 VOC classes
+  // runs on the board, YOLO11n on the 80 COCO classes in the simulator only
+  [BLOCKS.EVERYDAY_OBJECTS_20]: label => `
+<label text="${label}"></label>
+<block type="maix3_nn_yolo_load_voc"></block>
+${blockAIDetectionUse}`,
+  [BLOCKS.EVERYDAY_OBJECTS]: label => `
+<label text="${label}"></label>
+<block type="maix3_nn_yolo_load_coco"></block>
+${blockAIDetectionUse}`,
 
   // the draw block for the types whose model finds points (hand, face, body)
   [BLOCKS.CLASSIFY]: (label, extension) => `

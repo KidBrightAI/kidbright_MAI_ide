@@ -141,6 +141,24 @@ Blockly.defineBlocksWithJsonArray([{
   "helpUrl": "",
 },
 {
+  "type": "maix3_nn_yolo_load_voc",
+  "message0": "%{BKY_KB_MAI_MAIX3_NN_YOLO_LOAD_EVERYDAY}",
+  "previousStatement": null,
+  "nextStatement": null,
+  "colour": 120,
+  "tooltip": "",
+  "helpUrl": "",
+},
+{
+  "type": "maix3_nn_yolo_load_coco",
+  "message0": "%{BKY_KB_MAI_MAIX3_NN_YOLO_LOAD_EVERYDAY}",
+  "previousStatement": null,
+  "nextStatement": null,
+  "colour": 120,
+  "tooltip": "",
+  "helpUrl": "",
+},
+{
   "type": "maix3_nn_yolo_detect",
   "message0": "%{BKY_KB_MAI_MAIX3_NN_YOLO_DETECT}",
   "args0": [

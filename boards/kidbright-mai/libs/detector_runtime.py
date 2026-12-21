@@ -10,6 +10,15 @@ from maix.nn import decoder
 
 DEFAULT_ANCHORS = [1.19, 1.98, 2.79, 4.59, 4.53, 8.92, 8.06, 5.29, 10.32, 10.65]
 
+# Models a type comes with, by the name the blocks load them with instead of
+# a project model hash. The IDE writes their files to /root/model/<name>.*
+# like a project's model (readyModels in boards/kidbright-mai/index.js).
+# voc20: YOLOv2 on the 20 VOC classes, the anchors of its own example
+# (yolo2.py next to the model in Sipeed's MaixII-Dock model repository).
+PRETRAINED = {
+    "voc20": {"anchors": [5.4, 5.38, 1.65, 2.09, 0.8, 1.83, 2.45, 4.14, 0.46, 0.8]},
+}
+
 
 class Detection:
     __slots__ = ("x", "y", "w", "h", "class_id", "score", "label")
@@ -30,7 +39,7 @@ class Detector:
     ):
         self.labels = list(labels)
         if anchors is None:
-            anchors = DEFAULT_ANCHORS
+            anchors = PRETRAINED.get(hash, {}).get("anchors", DEFAULT_ANCHORS)
         m = {
             "bin":   f"/root/model/{hash}.bin",
             "param": f"/root/model/{hash}.param",
