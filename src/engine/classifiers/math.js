@@ -60,18 +60,22 @@ export function softmax(values) {
 }
 
 // standardize ต่อ feature: (x - mean) / sd ตัวที่ไม่แปรผันหารด้วย 1
+// sd ที่ต่ำกว่าค่ากลางของ feature ที่แปรผันทั้งหมดใช้ค่ากลางแทน: feature ที่แทบไม่ขยับในชุดเทรน
+// (ภาพในคลาสเดียวกันแทบเหมือนกันทุกภาพ ซึ่งเด็กถ่ายแบบนี้บ่อย) ถ้าหารด้วย sd ของมันเอง ความคลาดนิดเดียวตอนใช้งาน
+// เช่นภาพจากกล้องคนละความละเอียด จะพองจนกลบ feature ที่แยกคลาสได้จริง ทดสอบ 2026-12-21: หน้า 2 แบบที่เทรนได้ 100%
+// ทายเป็นคลาสเดียวทุกภาพ เพราะ 2 ใน 194 feature มี sd 0.00001 บอร์ดอ่าน scaler จากไฟล์โมเดล จึงได้ผลเดียวกัน
 export function fitScaler(X) {
   const n = X.length
   const d = X[0].length
   const mean = new Array(d).fill(0)
-  const scale = new Array(d).fill(0)
+  const sd = new Array(d).fill(0)
   for (const row of X) for (let j = 0; j < d; j++) mean[j] += row[j]
   for (let j = 0; j < d; j++) mean[j] /= n
-  for (const row of X) for (let j = 0; j < d; j++) scale[j] += (row[j] - mean[j]) * (row[j] - mean[j])
-  for (let j = 0; j < d; j++) {
-    const sd = Math.sqrt(scale[j] / n)
-    scale[j] = sd > 1e-12 ? sd : 1
-  }
+  for (const row of X) for (let j = 0; j < d; j++) sd[j] += (row[j] - mean[j]) * (row[j] - mean[j])
+  for (let j = 0; j < d; j++) sd[j] = Math.sqrt(sd[j] / n)
+  const moving = sd.filter(v => v > 1e-12).sort((a, b) => a - b)
+  const floor = moving.length ? moving[Math.floor(moving.length / 2)] : 1
+  const scale = sd.map(v => (v > 1e-12 ? Math.max(v, floor) : 1))
 
   return { mean, scale }
 }

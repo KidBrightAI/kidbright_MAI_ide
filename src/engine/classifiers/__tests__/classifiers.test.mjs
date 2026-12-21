@@ -52,6 +52,29 @@ test('every classifier separates three blobs', () => {
   }
 })
 
+// Pictures of one class that are nearly the same (a child snapping the same pose again and again): some features
+// barely move. Dividing a tiny difference at use time (a camera of another resolution) by their own tiny spread let
+// those features outweigh the ones that separate the classes, so every picture got one label (face mesh, 2026-12-21).
+test('a feature that barely moves in training does not outweigh the ones that separate the classes', () => {
+  const rand = createRandom(7)
+  const X = []
+  const y = []
+  for (const [c, centre] of [[0, 0], [1, 1]]) {
+    for (let i = 0; i < 5; i++) {
+      X.push([centre + gaussian(rand) * 0.01, 0.5 + gaussian(rand) * 1e-6, 0.3 + gaussian(rand) * 0.02])
+      y.push(c)
+    }
+  }
+  const labels = ['narrow', 'wide']
+  for (const kind of ['knn', 'svc', 'mlp']) {
+    const { model } = trainClassifier({ kind, X, y, labels, validation: 0, options: kind === 'mlp' ? { epochs: 80 } : {} })
+    assert.equal(model.scaler.scale[1], model.scaler.scale.slice().sort((a, b) => a - b)[1], `${kind}: the still feature is scaled like a typical one`)
+    for (const [x, want] of [[[0, 0.51, 0.3], 'narrow'], [[1, 0.49, 0.3], 'wide']]) {
+      assert.equal(predict(model, x).label, want, `${kind}: ${x} off by 0.01 on the still feature`)
+    }
+  }
+})
+
 test('MLP and KNN learn XOR, a linear SVC cannot', () => {
   const data = xor()
   const acc = kind => trainClassifier({ kind, ...data, options: kind === 'mlp' ? { hidden: 16, epochs: 150, learningRate: 0.03 } : {} }).report.validation.accuracy
