@@ -182,8 +182,17 @@ watch(
     }
   },
 )
+
+// The image while it shows the board's camera, for a live preview to draw from
+const frameSource = () => {
+  const img = document.getElementById("cont")
+
+  return status.value === "streaming" && img && img.naturalWidth ? img : null
+}
+
 defineExpose({
   capture,
+  frameSource,
 })
 </script>
 

@@ -17,6 +17,7 @@
       />
       <WebSocketCameraStreaming
         v-if="captureDevice.label === 'WebSocket'"
+        ref="webSocketCameraStreaming"
         @started="onStarted"
         @stopped="onStoped"
       />
@@ -37,6 +38,11 @@
         @started="onStarted"
         @stopped="onStoped"
       />
+      <LandmarkLivePreview
+        v-if="livePoints"
+        :kind="props.landmark"
+        :frame-source="frameSource"
+      />
     </div>
   </div>
 </template>
@@ -47,13 +53,23 @@ import Webcam from "./Webcam.vue"
 import AdbCameraStreaming from "./AdbCameraStreaming.vue"
 import WebSocketCameraStreaming from './WebSocketCameraStreaming.vue'
 import MjpegCameraStreaming from './MjpegCameraStreaming.vue'
+import LandmarkLivePreview from './LandmarkLivePreview.vue'
 import { useBoardStore } from "@/store/board"
 import { useWorkspaceStore } from "@/store/workspace"
+import { hasPoints } from "@/engine/landmarks/skeleton"
 
 const props = defineProps({
   source: {
     type: String,
     default: "",
+  },
+
+  // What a model trained in the browser looks at (the project's
+  // extension, `landmark`), or null. When it is points (a hand, a face, a
+  // body), the camera view shows them live.
+  landmark: {
+    type: String,
+    default: null,
   },
 })
 const emit = defineEmits(["started", "stopped", "boardCamera"])
@@ -146,6 +162,20 @@ watch(() => workspaceStore.currentBoard, () => {
   updateCaptureDevices()
 }, { deep: true, immediate: true })
 
+const livePoints = computed(() => hasPoints(props.landmark))
+
+// the component of each camera, by its label in captureDevices
+const cameraComponents = {
+  ADB: adbCameraStreaming,
+  WebSocket: webSocketCameraStreaming,
+  MJPEG: mjpegCameraStreaming,
+  WEBCAM: webcam,
+}
+
+// The element showing the camera in use now (a video or an image), or null
+// while it has no picture: what the live points are found on
+const frameSource = () => cameraComponents[captureDevice.value.label]?.value?.frameSource?.() ?? null
+
 // Tells the page whether the camera in use is the board's or a webcam on
 // this computer, so it connects to the board only when the camera needs it
 watch(() => captureDevice.value.board === true, onBoard => {
@@ -174,9 +204,10 @@ defineExpose({
 </script>
 
 <style lang="scss" scoped>
+/* a box of its own, so the live points (LandmarkLivePreview) can cover the camera view */
 .video-container {
   position: relative;
-  display: contents;
+  width: 100%;
 }
 .cam-overlay{
   display: block;

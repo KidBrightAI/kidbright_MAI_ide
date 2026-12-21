@@ -49,6 +49,7 @@
               <ImageCapture
                 ref="camera"
                 source=""
+                :landmark="landmarkKind"
                 @started="(_) => (cameraReady = true)"
                 @stopped="(_) => (cameraReady = false)"
                 @board-camera="(onBoard) => (boardCamera = onBoard)"
@@ -97,8 +98,9 @@ import { useTrainingMethod } from '@/composables/useTrainingMethod'
 
 const datasetStore = useDatasetStore()
 
-// When the model is trained in the browser, show what it finds in each
-// picture (a hand, a face, a body), as the project's extension says
+// When the model is trained in the browser, show what it finds (a hand, a
+// face, a body, as the project's extension says): live on the camera before
+// taking the picture, and in each picture taken
 const { landmark: landmarkKind } = useTrainingMethod()
 
 const current = ref([])

@@ -85,7 +85,14 @@ const capture = async () => {
   }
 }
 
-defineExpose({ capture })
+// The image while it shows the board's camera, for a live preview to draw from
+const frameSource = () => {
+  const el = imgElement.value
+
+  return !loading.value && el && el.naturalWidth ? el : null
+}
+
+defineExpose({ capture, frameSource })
 </script>
 
 <style scoped>

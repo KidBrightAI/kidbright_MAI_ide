@@ -247,8 +247,17 @@ onMounted(() => {
 onBeforeUnmount(() => {
   stop()
 })
+
+// The video while it shows the camera, for a live preview to draw from
+const frameSource = () => {
+  const el = video.value
+
+  return el && el.srcObject && el.readyState >= 2 && el.videoWidth ? el : null
+}
+
 defineExpose({
   capture,
+  frameSource,
   pause,
   resume,
   stop,

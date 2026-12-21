@@ -7,5 +7,6 @@
   },
   "missing": "ไม่เจอ{what} ภาพนี้จะไม่ถูกใช้เทรน",
   "looking": "กำลังหา{what}…",
-  "failed": "ตรวจภาพนี้ไม่ได้: {error}"
+  "failed": "ตรวจภาพนี้ไม่ได้: {error}",
+  "liveFailed": "หา{what}ในกล้องไม่ได้: {error}"
 }

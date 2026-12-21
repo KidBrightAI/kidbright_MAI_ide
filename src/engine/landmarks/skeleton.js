@@ -8,6 +8,9 @@ export const SKELETON = Object.freeze({
   face: Object.freeze([]),
 })
 
+// ชนิดที่มีจุดให้วาด (มือ หน้า ร่างกาย) ชนิดอื่นเช่นทั้งภาพ (image) ไม่มี
+export const hasPoints = kind => Object.hasOwn(SKELETON, kind ?? '')
+
 const seen = p => p && p[0] >= 0 && p[1] >= 0
 
 // เส้นที่วาดได้ (ปลายทั้งสองข้างมองเห็น) เป็นคู่ [[x1, y1], [x2, y2]]

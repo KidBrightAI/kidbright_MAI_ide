@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { lookAtDatasetImage } from '../detectors.js'
 import { extractFeatures, featureCacheKey } from '../detector.js'
 import { hand21Features } from '../features.js'
-import { skeletonLines, SKELETON, visiblePoints } from '../skeleton.js'
+import { hasPoints, skeletonLines, SKELETON, visiblePoints } from '../skeleton.js'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const fx = JSON.parse(fs.readFileSync(path.join(HERE, '../../classifiers/__tests__/fixtures-parity.json'), 'utf8'))
@@ -47,4 +47,11 @@ test('skeleton lines skip points the board reports as hidden', () => {
   assert.equal(visiblePoints(body).length, 16)
   assert.deepEqual(skeletonLines('face', body), [])
   assert.equal(skeletonLines('hand', HAND).length, 21)
+})
+
+test('the Capture camera shows live points only for kinds that have points', () => {
+  for (const kind of ['hand', 'face', 'body']) assert.equal(hasPoints(kind), true, kind)
+
+  // whole-image features (transfer learning) have no points; null: trained on Colab
+  for (const kind of ['image', null, undefined, 'toString']) assert.equal(hasPoints(kind), false, String(kind))
 })
