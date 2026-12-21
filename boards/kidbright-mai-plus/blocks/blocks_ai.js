@@ -1,31 +1,48 @@
-Blockly.defineBlocksWithJsonArray([{
-  "type": "maix3_nn_classify_load",
-  "message0": "%{BKY_KB_MAIPLUS_MAIX3_NN_CLASSIFY_LOAD}",
-  "previousStatement": null,
-  "nextStatement": null,
-  "colour": 120,
-  "tooltip": "",
-  "helpUrl": "",
-},
-{
-  "type": "maix3_nn_classify_classify",
-  "message0": "%{BKY_KB_MAIPLUS_MAIX3_NN_CLASSIFY_CLASSIFY}",
-  "args0": [
-    {
-      "type": "input_value",
-      "name": "image",
-      "check": "Image",
+// Load and classify: their words are the board's for image classification,
+// unless the project's type of model has its own (modelWords in
+// src/engine/board.js), so a hand pose project loads the hand pose model.
+// A block reads them when it is made.
+const classifyBlocks = {
+  maix3_nn_classify_load: {
+    words: "load",
+    json: {
+      "message0": "%{BKY_KB_MAIPLUS_MAIX3_NN_CLASSIFY_LOAD}",
+      "previousStatement": null,
+      "nextStatement": null,
+      "colour": 120,
+      "tooltip": "",
+      "helpUrl": "",
     },
-  ],
-  "previousStatement": null,
-  "nextStatement": null,
-  "colour": 120,
-  "tooltip": "",
-  "helpUrl": "",
-},
+  },
+  maix3_nn_classify_classify: {
+    words: "classify",
+    json: {
+      "message0": "%{BKY_KB_MAIPLUS_MAIX3_NN_CLASSIFY_CLASSIFY}",
+      "args0": [
+        {
+          "type": "input_value",
+          "name": "image",
+          "check": "Image",
+        },
+      ],
+      "previousStatement": null,
+      "nextStatement": null,
+      "colour": 120,
+      "tooltip": "",
+      "helpUrl": "",
+    },
+  },
+}
+for (const [type, { words, json }] of Object.entries(classifyBlocks)) {
+  Blockly.Blocks[type] = {
+    init() {
+      this.jsonInit({ ...json, "message0": modelWords(words) || json.message0 })
+    },
+  }
+}
 
 //load voice model
-{
+Blockly.defineBlocksWithJsonArray([{
   "type": "maix3_nn_voice_load",
   "message0": "%{BKY_KB_MAIPLUS_MAIX3_NN_VOICE_LOAD}",
   "previousStatement": null,

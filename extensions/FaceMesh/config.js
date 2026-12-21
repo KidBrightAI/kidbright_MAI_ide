@@ -24,6 +24,19 @@ export default {
   web: true,
   dataset: "images",
   blocks: "classify",
+
+  // what its load and classify blocks say, not the words for image
+  // classification (src/engine/extensions.js)
+  blockWords: {
+    load: {
+      th: "โหลดโมเดลสีหน้า",
+      en: "load facial expression model",
+    },
+    classify: {
+      th: "จำแนกสีหน้าในภาพ %1",
+      en: "classify facial expression in %1",
+    },
+  },
   instructionsKey: "instructions.face",
 
   // the capture, annotate and train steps of image classification

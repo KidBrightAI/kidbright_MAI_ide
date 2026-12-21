@@ -23,6 +23,19 @@ export default {
   web: true,
   dataset: "images",
   blocks: "classify",
+
+  // what its load and classify blocks say, not the words for image
+  // classification (src/engine/extensions.js)
+  blockWords: {
+    load: {
+      th: "โหลดโมเดลท่ามือ",
+      en: "load hand pose model",
+    },
+    classify: {
+      th: "จำแนกท่ามือในภาพ %1",
+      en: "classify hand pose in %1",
+    },
+  },
   instructionsKey: "instructions.hand",
 
   // the capture, annotate and train steps of image classification

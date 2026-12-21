@@ -9,7 +9,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   BLOCKS, DATASET, TRAINING,
-  boardRuns, currentMethod, defaultMethod, extensionById, landmarkFor, registerExtensions,
+  blockWords, boardRuns, currentMethod, defaultMethod, extensionById, landmarkFor, registerExtensions,
   trainingMethodOf, trainingMethods, typesFor, whereItRuns,
 } from '../extensions.js'
 import { LANDMARK_KINDS } from '../landmarks/detectors.js'
@@ -142,6 +142,77 @@ test('the method in use comes from the designer, else from where the project sta
   assert.equal(landmarkFor(byId.HAND_POSE, TRAINING.BROWSER), 'hand')
   assert.equal(landmarkFor(byId.IMAGE_CLASSIFICATION, TRAINING.BROWSER), 'image')
   assert.equal(landmarkFor(byId.IMAGE_CLASSIFICATION, TRAINING.COLAB), null)
+})
+
+// The blocks of a board whose words a type of model may replace (words in
+// boards/*/blocks/blocks_ai.js), each with the number of its inputs: the
+// file run with just enough of Blockly to define them.
+function wordedBlocks(folder) {
+  const code = fs.readFileSync(path.join(ROOT, 'boards', folder, 'blocks', 'blocks_ai.js'), 'utf8')
+  const made = []
+  const Blockly = {
+    Blocks: new Proxy({}, {
+      set(_, type, definition) {
+        made.push({ type, definition })
+
+        return true
+      },
+    }),
+    defineBlocksWithJsonArray() {},
+  }
+  let asked = null
+  // eslint-disable-next-line no-new-func -- the IDE loads it the same way (src/engine/board.js)
+  new Function('Blockly', 'modelWords', code)(Blockly, words => {
+    asked = words
+
+    return null
+  })
+  const out = {}
+  for (const { definition } of made) {
+    let json = null
+    definition.init.call({ jsonInit: j => { json = j } })
+    out[asked] = (json.args0 || []).length
+  }
+
+  return out
+}
+
+test('the words a type gives its blocks fit the blocks of every board', () => {
+  const blocksOf = Object.fromEntries(boards.map(b => [b.folder, wordedBlocks(b.folder)]))
+  for (const [folder, worded] of Object.entries(blocksOf)) {
+    assert.deepEqual(worded, { load: 0, classify: 1 }, `boards/${folder}: the classify blocks take words`)
+  }
+  let typesWithWords = 0
+  for (const { folder, config } of extensions) {
+    if (!config.blockWords) continue
+    typesWithWords++
+    for (const [block, words] of Object.entries(config.blockWords)) {
+      const where = `extensions/${folder}/config.js blockWords.${block}`
+      for (const [board, worded] of Object.entries(blocksOf)) {
+        assert.ok(block in worded, `${where}: no such block on ${board}`)
+        for (const lang of ['th', 'en']) {
+          assert.ok(words[lang]?.trim(), `${where}: ${lang}`)
+
+          // each input of the block once, as %1, %2 ...
+          const inputs = (words[lang].match(/%\d/g) || []).sort()
+          assert.deepEqual(inputs, Array.from({ length: worded[block] }, (_, i) => `%${i + 1}`), `${where}.${lang} on ${board}`)
+        }
+      }
+    }
+  }
+  assert.equal(typesWithWords, 3, 'hand pose, body pose and face mesh')
+})
+
+test('a block says what the type of the project has it say', () => {
+  registerExtensions(extensions.map(e => e.config))
+  assert.equal(blockWords('HAND_POSE', 'load'), byId.HAND_POSE.blockWords.load)
+
+  // a project keeps a copy of its type's config from the day it was made
+  assert.equal(blockWords({ id: 'BODY_POSE', blocks: 'classify' }, 'classify'), byId.BODY_POSE.blockWords.classify)
+  assert.equal(blockWords('IMAGE_CLASSIFICATION', 'load'), null, "image classification keeps the board's words")
+  assert.equal(blockWords('HAND_POSE', 'detect'), null)
+  assert.equal(blockWords(null, 'load'), null)
+  registerExtensions([])
 })
 
 test('code finds a type by its id', () => {

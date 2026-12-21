@@ -1,10 +1,21 @@
-import { currentLocale } from '@/plugins/i18n'
+import { currentLocale, localized } from '@/plugins/i18n'
 import Blockly from 'blockly'
 import "blockly/blocks_compressed.js"
 import python, { pythonGenerator } from 'blockly/python'
 import "blockly/python_compressed.js"
 import { useWorkspaceStore } from '@/store/workspace'
 import { useBoardStore } from '@/store/board'
+import { blockWords } from '@/engine/extensions'
+
+// What an AI block says for the type of model of the open project, in the
+// IDE's language, or null for the board's words (blockWords in
+// extensions/*/config.js). A block asks when it is made, so the words
+// follow the project.
+function modelWords(block) {
+  const words = blockWords(useWorkspaceStore().projectType, block)
+
+  return words ? localized(words) : null
+}
 
 export async function loadBoard(board) {
   // load scripts
@@ -16,7 +27,7 @@ export async function loadBoard(board) {
     if (scriptResponse.ok) {
       let scriptData = await scriptResponse.text()
       try {
-        execScript(scriptData, { python, pythonGenerator, Blockly, workspaceStore })
+        execScript(scriptData, { python, pythonGenerator, Blockly, workspaceStore, modelWords })
       } catch (e) {
         console.error(`Error loading script ${scriptUrl}:`, e)
       }

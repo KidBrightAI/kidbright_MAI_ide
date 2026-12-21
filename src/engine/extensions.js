@@ -12,6 +12,8 @@
 //   LANDMARK_KINDS in src/engine/landmarks/detectors.js.
 // - dataset: how its pictures or sounds go into a project file (DATASET).
 // - blocks: which AI blocks of the board's toolbox its programs use (BLOCKS).
+// - blockWords: what some of those blocks say for this type, in place of the
+//   board's words: { [block]: { th, en } } (blockWords below).
 // - order: its place in the list of model types (lowest first).
 // And of a board's index.js:
 // - aiModels: { [extension id]: [training methods] }, the types of model
@@ -116,4 +118,12 @@ export function currentMethod(trainConfig, extension, board) {
 // what a model trained in the browser looks at; null for the other methods
 export function landmarkFor(extension, method) {
   return method === TRAINING.BROWSER ? extension?.landmark || null : null
+}
+
+// What one of the AI blocks says for this type ({ th, en }), or null when
+// the block keeps the board's words: a hand pose project loads the hand pose
+// model, not the image classification one. Looked up by id, because a
+// project keeps a copy of its type's config from the day it was made.
+export function blockWords(extension, block) {
+  return extensionById(idOf(extension))?.blockWords?.[block] || null
 }
