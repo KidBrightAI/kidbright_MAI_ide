@@ -79,8 +79,9 @@ async function frameImage(frame) {
 }
 
 export class VisionRuntime {
-  constructor({ camera, modelSource, createWorker, createLandmarkDetector, frameToImage, log } = {}) {
+  constructor({ camera, modelSource, createWorker, createLandmarkDetector, frameToImage, log, now } = {}) {
     this.camera = camera
+    this.now = now || (() => Date.now())
 
     // ตัวหา landmark ตัวเดียวกับหน้า Capture และ Train: ถ้าโหลดโมเดลที่นั่นแล้ว ซิมใช้ต่อได้เลย
     this.createLandmarkDetector = createLandmarkDetector || (kind => sharedDetector(kind))
@@ -188,7 +189,8 @@ export class VisionRuntime {
   async _runLandmarkFrame(frame) {
     const image = await this.frameToImage(frame)
     if (!image) return
-    const found = bestObject(await this.landmarks.detect(image))
+    const res = await this.landmarks.detect(image)
+    const found = bestObject(res)
     let result = NO_LANDMARKS
     if (found) {
       const r = predictFeatures(this.landmarkModel, computeFeatures(this.spec.featureType, found.points))
@@ -196,8 +198,28 @@ export class VisionRuntime {
       // ชื่อจาก label ในโมเดล เหมือนบนบอร์ด: label ของโปรเจคอาจเปลี่ยนหลังเทรน แต่เลข class ยังชี้ label ตอนเทรน
       result = { class_id: r.class_id, label: r.label, probability: r.probability }
     }
-    this.latest = { frameId: frame.id, landmarkResult: result }
+
+    // จุดที่เจอในพิกัดของภาพ w × h เก็บไว้ให้หน้า IDE วาดทับภาพกล้อง (landmarkView)
+    const seen = found ? { points: found.points, w: res.w || frame.w, h: res.h || frame.h } : null
+    this.latest = { frameId: frame.id, landmarkResult: result, seen, at: this.now() }
     this.classified = null
+  }
+
+  // สิ่งที่โมเดลมือ หน้า หรือร่างกายเห็นในภาพล่าสุด ให้หน้า IDE วาดโครงทับภาพกล้องเหมือนหน้าเขียนโค้ดของระบบเดิม:
+  // { kind, points, w, h, result, at } โดย points เป็น null เมื่อไม่เจอ, at คือเวลาที่ได้ผล (now())
+  // คืน null ถ้ายังไม่มีผล หรือโมเดลไม่ใช่แบบ landmark
+  landmarkView() {
+    if (!this.spec || this.spec.pipeline !== 'landmark' || !this.latest || !this.latest.landmarkResult) return null
+    const { seen, landmarkResult, at } = this.latest
+
+    return {
+      kind: this.spec.landmark,
+      points: seen ? seen.points : null,
+      w: seen ? seen.w : 0,
+      h: seen ? seen.h : 0,
+      result: { ...landmarkResult },
+      at,
+    }
   }
 
   _missing() {

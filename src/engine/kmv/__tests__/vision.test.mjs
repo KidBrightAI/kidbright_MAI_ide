@@ -210,6 +210,7 @@ test('classify: loads once, runs the newest frame, answers with the latest resul
   await s.settle()
   const r = s.vision.classify()
   assert.equal(r.label, 'dog', 'labels from the project when the code gives none')
+  assert.equal(s.vision.landmarkView(), null, 'a model that looks at the whole picture has no points to draw')
   const runs = () => s.worker().posted.filter(p => p.msg.type === 'run').length
   assert.equal(runs(), 1)
   s.vision.classify()
@@ -269,13 +270,16 @@ test('designer landmark models: MediaPipe points in, the same prediction as the 
     }),
     frameToImage: async frame => `frame-${frame.id}`,
     log: { warn() {} },
+    now: () => clock,
   })
+  let clock = 1000
   const settle = () => new Promise(resolve => setTimeout(resolve, 0))
   await vision.prepare()
   vision.load(['FIST', 'OPEN', 'POINT'])
   await settle()
   assert.equal(vision.status, 'ready')
   assert.deepEqual(detected[0], ['init', 'hand'])
+  assert.equal(vision.landmarkView(), null, 'nothing seen yet')
 
   hands = [{ points: fx.features[0].points, score: 0.9 }]
   camera.latest = { id: 1 }
@@ -288,6 +292,14 @@ test('designer landmark models: MediaPipe points in, the same prediction as the 
   assert.equal(r.label, want.label, "the model's own labels, like the board runtime, even when the code's list differs")
   assert.ok(Math.abs(r.probability - want.probability) < 1e-12)
 
+  // what the page draws over the camera: the points of that frame and the answer
+  const seen = vision.landmarkView()
+  assert.equal(seen.kind, 'hand')
+  assert.deepEqual(seen.points, fx.features[0].points)
+  assert.deepEqual(seen.result, r)
+  assert.equal(seen.at, 1000)
+
+  clock = 2000
   hands = []
   camera.latest = { id: 2 }
   vision.classify()
@@ -295,4 +307,9 @@ test('designer landmark models: MediaPipe points in, the same prediction as the 
   await settle()
   assert.deepEqual(vision.classify(), { label: 'None', class_id: -1, probability: 0 }, 'no hand: the MaixCAM runtime answer')
   assert.deepEqual(detected.filter(d => d[0] === 'detect').map(d => d[1]), ['frame-1', 'frame-2'])
+  assert.equal(vision.landmarkView().points, null, 'no hand: no points to draw')
+  assert.equal(vision.landmarkView().at, 2000)
+
+  vision.reset()
+  assert.equal(vision.landmarkView(), null, 'a new run starts with nothing seen')
 })

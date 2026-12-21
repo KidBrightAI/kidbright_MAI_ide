@@ -45,6 +45,7 @@ import DeployAsAppDialog from "@/components/dialog/DeployAsAppDialog.vue"
 import RobotPoker from "@/assets/images/png/Mask_Group_12.png"
 
 import SimulatorController from "@/components/SimulatorController.vue"; //Simulator Add
+import SimLandmarkOverlay from "@/components/SimLandmarkOverlay.vue"
 import { aev } from '../../AE/AEsession.js'; //Simulator Add
 import { runSimulatorPython, stopSimulatorPython } from '@/store/simulator' //Simulator Add
 
@@ -964,22 +965,30 @@ watch(selectedMenu, val => {
             </button>
           </div>
         </div>
-        <video
-          ref="bgWebcamVideo"
-          autoplay
-          playsinline
-          muted
-          :style="{
-            width: '100%',
-            height: 'auto',
-            maxHeight: '195px',
-            display: 'block',
-            background: '#000000',
-            objectFit: 'contain',
-            transform: isWebcamMirrored ? 'scaleX(-1)' : 'none'
-          }"
-          @loadedmetadata="onWebcamMetadataLoaded"
-        />
+        <!-- the hand, face or body points the simulator's AI found, over the picture -->
+        <div style="position: relative;">
+          <video
+            ref="bgWebcamVideo"
+            autoplay
+            playsinline
+            muted
+            :style="{
+              width: '100%',
+              height: 'auto',
+              maxHeight: '195px',
+              display: 'block',
+              background: '#000000',
+              objectFit: 'contain',
+              transform: isWebcamMirrored ? 'scaleX(-1)' : 'none'
+            }"
+            @loadedmetadata="onWebcamMetadataLoaded"
+          />
+          <SimLandmarkOverlay
+            :video="bgWebcamVideo"
+            :mirrored="isWebcamMirrored"
+            @started="showWebcamPreview = true"
+          />
+        </div>
       </div>
       <!-- Simulator Add (end)-->
     </VMain>
