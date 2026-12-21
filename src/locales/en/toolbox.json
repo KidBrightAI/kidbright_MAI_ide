@@ -14,13 +14,11 @@
     "functions": "Functions"
   },
   "label": {
-    "everydayObjects": "Everyday objects (no training)",
     "imageManipulation": "Image Manipulation",
     "imageDrawing": "Image drawing",
     "loadSaveImage": "load and save image",
     "loadSaveFormatImage": "load / save / format image",
     "gpioSensors": "GPIO / Sensors",
-    "camera": "Camera",
-    "noModelYet": "No model yet. Press AI at the top to make and train one."
+    "camera": "Camera"
   }
 }

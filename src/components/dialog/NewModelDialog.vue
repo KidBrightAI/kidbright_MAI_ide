@@ -42,6 +42,10 @@ function factsOf(extension) {
   const methods = trainingMethods(extension)
   const sim = webRuns(extension)
 
+  // a type that comes with its model: both marks faded, and why
+  const ready = methods.includes(TRAINING.PRETRAINED)
+  const trainTip = (key, on) => (ready ? t("dialog.newModel.trainReady") : t(`dialog.newModel.${on ? "trainOn" : "trainOff"}.${key}`))
+
   return [
     {
       key: "train",
@@ -49,7 +53,7 @@ function factsOf(extension) {
       marks: METHODS.map(({ key, icon }) => {
         const on = methods.includes(key)
 
-        return { key, icon, on, tip: t(`dialog.newModel.${on ? "trainOn" : "trainOff"}.${key}`) }
+        return { key, icon, on, tip: trainTip(key, on) }
       }),
     },
     {

@@ -3,7 +3,7 @@ import ObjectDetectionStrategy from "@/engine/project-strategies/ObjectDetection
 import ImageClassificationStrategy from "@/engine/project-strategies/ImageClassificationStrategy"
 import VoiceClassificationStrategy from "@/engine/project-strategies/VoiceClassificationStrategy"
 import { loadSimModel, packSimModel, pickByType } from "@/engine/model-formats"
-import { DATASET, extensionById } from "@/engine/extensions"
+import { DATASET, extensionById, isReadyModel } from "@/engine/extensions"
 
 // How each kind of dataset goes into a project file. A type of model names
 // its kind with `dataset` in its extension's config.
@@ -69,7 +69,8 @@ export default class ProjectIOService {
       // So yes, if projectType is unknown, it pretty much does nothing with files.
     }
 
-    if (workspaceState.model) {
+    // a ready-made model has no files of the project's own
+    if (workspaceState.model && !isReadyModel(workspaceState.model)) {
       try {
         const Format = pickByType(workspaceState.model.type)
         await Format.packInZip(zip, this.fs, workspaceState.id)
@@ -124,7 +125,7 @@ export default class ProjectIOService {
     }
 
     // Load Model
-    if (projectData.model) {
+    if (projectData.model && !isReadyModel(projectData.model)) {
       try {
         const Format = pickByType(projectData.model.type)
         await Format.loadFromZip(zip, projectData.id, this.fs)

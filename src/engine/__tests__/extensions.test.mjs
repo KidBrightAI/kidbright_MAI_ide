@@ -8,9 +8,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
-  BLOCKS, DATASET, TRAINING,
-  blockWords, boardRuns, currentMethod, defaultMethod, extensionById, landmarkFor, registerExtensions,
-  trainingMethodOf, trainingMethods, typesFor, whereItRuns,
+  BLOCKS, DATASET, READY_MODEL, TRAINING,
+  blockWords, boardHasBlocks, boardRuns, currentMethod, defaultMethod, extensionById, isReadyModel, landmarkFor,
+  readyModel, registerExtensions, trainingMethodOf, trainingMethods, typesFor, whereItRuns,
 } from '../extensions.js'
 import { LANDMARK_KINDS } from '../landmarks/detectors.js'
 import { hasPoints } from '../landmarks/skeleton.js'
@@ -45,7 +45,12 @@ function localeHas(lang, key) {
 
 function checkNames(where, config) {
   for (const method of trainingMethods(config)) assert.ok(Object.values(TRAINING).includes(method), `${where}: training "${method}"`)
-  assert.ok(Object.values(DATASET).includes(config.dataset), `${where}: dataset "${config.dataset}"`)
+
+  // a type that comes with its model names it, and has nothing to train or collect
+  const ready = trainingMethods(config).includes(TRAINING.PRETRAINED)
+  assert.equal(Boolean(config.pretrained), ready, `${where}: pretrained goes with training ["pretrained"]`)
+  if (ready) assert.deepEqual(trainingMethods(config), [TRAINING.PRETRAINED], `${where}: a ready model is not trained too`)
+  else assert.ok(Object.values(DATASET).includes(config.dataset), `${where}: dataset "${config.dataset}"`)
   assert.ok(Object.values(BLOCKS).includes(config.blocks), `${where}: blocks "${config.blocks}"`)
   assert.equal(typeof config.web, 'boolean', `${where}: web`)
   assert.ok(Number.isFinite(config.order), `${where}: order`)
@@ -102,9 +107,13 @@ test('the new-model list follows the board', () => {
   const plus = typesFor(PLUS, all).map(e => e.id)
   const v831 = typesFor(V831, all).map(e => e.id)
 
-  // in the extensions' order, the pose types after image classification and detection
-  assert.deepEqual(plus, ['IMAGE_CLASSIFICATION', 'OBJECT_DETECTION', 'HAND_POSE', 'BODY_POSE', 'FACE_MESH', 'VOICE_CLASSIFICATION'])
-  assert.deepEqual(v831, plus, 'the V831 offers them too: the pose types run in the simulator')
+  // in the extensions' order: the ready-made detector after detection, then the pose types
+  assert.deepEqual(plus, ['IMAGE_CLASSIFICATION', 'OBJECT_DETECTION', 'EVERYDAY_OBJECTS', 'HAND_POSE', 'BODY_POSE', 'FACE_MESH', 'VOICE_CLASSIFICATION'])
+
+  // the V831 offers the pose types too, for the simulator, but its toolbox has no everyday-object blocks
+  assert.deepEqual(v831, plus.filter(id => id !== 'EVERYDAY_OBJECTS'))
+  assert.deepEqual(whereItRuns(byId.EVERYDAY_OBJECTS, PLUS), { board: true, web: true })
+  assert.equal(boardHasBlocks(V831, byId.EVERYDAY_OBJECTS), false)
 
   assert.deepEqual(whereItRuns(byId.HAND_POSE, PLUS), { board: true, web: true })
   assert.deepEqual(whereItRuns(byId.HAND_POSE, V831), { board: false, web: true })
@@ -220,6 +229,28 @@ test('a block says what the type of the project has it say', () => {
   assert.equal(blockWords('HAND_POSE', 'detect'), null)
   assert.equal(blockWords(null, 'load'), null)
   registerExtensions([])
+})
+
+test('every board lists the AI blocks its toolbox has', () => {
+  for (const { folder, config } of boards) {
+    const toolbox = fs.readFileSync(path.join(ROOT, 'boards', folder, 'toolbox.js'), 'utf8')
+    const kinds = [...toolbox.matchAll(/\[BLOCKS\.([A-Z_]+)\]:/g)].map(m => BLOCKS[m[1]])
+    assert.deepEqual([...config.aiBlocks].sort(), kinds.sort(), `boards/${folder}: aiBlocks and AI_BLOCKS in toolbox.js`)
+  }
+})
+
+test('a type that comes with its model gives it to the project, and there is nothing to send or save', () => {
+  const everyday = byId.EVERYDAY_OBJECTS
+  assert.deepEqual(readyModel(everyday), { name: 'coco80', type: READY_MODEL, hash: 'coco80' })
+  assert.equal(isReadyModel(readyModel(everyday)), true)
+  assert.equal(readyModel(byId.OBJECT_DETECTION), null, 'a trained type starts without a model')
+  assert.equal(isReadyModel({ name: 'model', type: 'json', hash: 'abc' }), false)
+  assert.equal(isReadyModel(null), false)
+
+  // its name is the one its blocks load it by on the board and in the simulator
+  const generators = fs.readFileSync(path.join(ROOT, 'boards/kidbright-mai-plus/blocks/generators_ai.js'), 'utf8')
+  assert.ok(generators.includes(`Detector("${everyday.pretrained}", _yolo_labels)`))
+  assert.ok(fs.readFileSync(path.join(ROOT, 'boards/kidbright-mai-plus/libs/detector_runtime.py'), 'utf8').includes(`"${everyday.pretrained}"`))
 })
 
 test('code finds a type by its id', () => {

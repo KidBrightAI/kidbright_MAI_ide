@@ -1,6 +1,7 @@
 import { toast } from 'vue3-toastify'
 import { t } from '@/plugins/i18n'
 import { writePinToKMV } from '@/store/simulator'
+import { isReadyModel } from '@/engine/extensions'
 
 export function useProjectActions({
   workspaceStore,
@@ -94,10 +95,19 @@ export function useProjectActions({
 
   const selectProjectType = async selectedType => {
     dialogs.value.newModel = false
-    if (await workspaceStore.selectProjectType(selectedType)) {
-      router.push('/ai')
-    } else {
+    if (!(await workspaceStore.selectProjectType(selectedType))) {
       toast.error(t('project.selectModelTypeFailed'))
+
+      return
+    }
+
+    // A type that comes with its model has nothing to collect or train:
+    // its blocks are in the AI category at once, on the same program.
+    if (isReadyModel(workspaceStore.model)) {
+      blocklyComp.value.refreshToolbox()
+      toast.success(t('project.readyModel'))
+    } else {
+      router.push('/ai')
     }
   }
 
@@ -122,9 +132,30 @@ export function useProjectActions({
     }
   }
 
+  // The AI page collects, labels and trains. A project whose model came
+  // ready has none of that to do: say so, and offer another type instead.
+  const onReadyModelAi = async () => {
+    try {
+      await confirm({
+        title: t('project.readyModelTitle'),
+        content: t('project.readyModelText'),
+        confirmationText: t('project.changeModelType'),
+        cancellationText: t('common.close'),
+        dialogProps: { width: 'auto' },
+      })
+    } catch (err) {
+      return // closed
+    }
+    await workspaceStore.resetProjectType()
+    blocklyComp.value.refreshToolbox()
+    dialogs.value.newModel = true
+  }
+
   const onAiOpen = async () => {
     if (!workspaceStore.projectType) {
       dialogs.value.newModel = true
+    } else if (isReadyModel(workspaceStore.model)) {
+      await onReadyModelAi()
     } else {
       router.push('/ai')
     }

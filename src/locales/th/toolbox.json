@@ -14,13 +14,11 @@
     "functions": "ฟังก์ชัน"
   },
   "label": {
-    "everydayObjects": "ตรวจจับสิ่งของทั่วไป (ไม่ต้องเทรน)",
     "imageManipulation": "ปรับแต่งรูปภาพ",
     "imageDrawing": "วาดบนรูปภาพ",
     "loadSaveImage": "โหลดและบันทึกรูปภาพ",
     "loadSaveFormatImage": "โหลด / บันทึก / แปลงรูปแบบรูปภาพ",
     "gpioSensors": "GPIO / เซนเซอร์",
-    "camera": "กล้อง",
-    "noModelYet": "ยังไม่มีโมเดล กดปุ่ม AI ด้านบนเพื่อสร้างและเทรน"
+    "camera": "กล้อง"
   }
 }

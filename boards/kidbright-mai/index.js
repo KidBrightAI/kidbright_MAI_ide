@@ -53,6 +53,10 @@ export default {
     VOICE_CLASSIFICATION: ["colab"],
   },
 
+  // the kinds of AI blocks this board's toolbox has (toolbox.js, AI_BLOCKS);
+  // no everyday-object detector, which is a MaixCAM model
+  aiBlocks: ["detect", "classify", "voice"],
+
   // V831 support matrix (what this board has been tested with):
   //   Image   — ResNet-18 (default) runs end-to-end at ~16.5 fps on the AWNN
   //             NPU: all regular Conv + ReLU, zero DepthwiseConv, so every

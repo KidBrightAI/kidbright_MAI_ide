@@ -66,7 +66,13 @@ export default {
     HAND_POSE: ["browser"],
     BODY_POSE: ["browser"],
     FACE_MESH: ["browser"],
+
+    // YOLO11n on the 80 COCO classes, /root/models/yolo11n.mud from MaixPy
+    EVERYDAY_OBJECTS: ["pretrained"],
   },
+
+  // the kinds of AI blocks this board's toolbox has (toolbox.js, AI_BLOCKS)
+  aiBlocks: ["detect", "classify", "voice", "everydayObjects"],
 
   // MaixCAM support matrix (what this board has been tested with):
   //   Image   — all MobileNet alphas + ResNet-18 run through the CV181x

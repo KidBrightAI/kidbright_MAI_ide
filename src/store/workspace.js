@@ -8,6 +8,7 @@ import ProjectIOService from "@/services/ProjectIOService"
 import { saveSimModel } from "@/engine/model-formats"
 import { applyBoardDefaults } from "@/engine/graph-merge"
 import { setBoardContext } from "@/engine/board-node-options"
+import { readyModel } from "@/engine/extensions"
 
 // Project-level fields shared between create / open / delete /
 // reset-type. Listed once so adding a field doesn't require touching
@@ -181,6 +182,9 @@ export const useWorkspaceStore = defineStore({
       this.projectType = projectType.projectType
       this.projectTypeTitle = projectType.projectTypeTitle
       this.extension = projectType.extension
+
+      // a type that comes with its model has it from the start (null for the others)
+      this.model = readyModel(this.extension)
 
       // create new dataset
       //--------- create dataset for project --------//

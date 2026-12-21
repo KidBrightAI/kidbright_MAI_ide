@@ -9,6 +9,7 @@ import { VisionRuntime } from './vision'
 import { drawLandmarks } from '@/engine/landmarks/skeleton'
 import aiSource from '@/engine/kmv/py/kmv_ai.py?raw'
 import { readSimModel } from '@/engine/model-formats'
+import { isReadyModel } from '@/engine/extensions'
 import { t } from '@/plugins/i18n'
 import { useWorkspaceStore } from '@/store/workspace'
 
@@ -44,7 +45,9 @@ function labelNames(labels) {
 
 export async function simModelSource() {
   const ws = useWorkspaceStore()
-  if (!ws.id || !ws.model || !ws.model.hash) return null
+
+  // a ready-made model is loaded by name (visionFor), not from the project
+  if (!ws.id || !ws.model || !ws.model.hash || isReadyModel(ws.model)) return null
 
   // landmarks + ตัวจำแนกที่เทรนใน Designer: ไฟล์โมเดลคือ model.json ของโปรเจคเอง
   if (ws.model.type === 'json') {

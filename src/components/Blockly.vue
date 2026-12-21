@@ -34,7 +34,41 @@ onMounted(() => {
   reload()
 })
 
-const reload = initBlock => {  
+// The toolbox as XML: the board's categories (its AI category follows the
+// project's model) and the installed plugins'.
+const buildToolbox = () => {
+  //-------- load toolbox from currentboard ----------//
+  let targetBoard = workspaceStore.currentBoard
+  let toolboxXml = `<xml xmlns="https://developers.google.com/blockly/xml">`
+  if (targetBoard) {
+    let toolbox = targetBoard.toolbox
+
+    //check if toolbox is function
+    if (typeof toolbox === 'function') {
+      toolbox = toolbox()
+    }
+    toolboxXml += updateBlockCategory(toolbox, targetBoard.path)
+  }
+
+  //-------- load toolbox from installed plugin ----------//
+  let installedPlugins = pluginStore.installed
+
+  // add blockly toolbox separator and note as plugin
+  toolboxXml += `<sep css-container="blocklySeperatorToolbox">test</sep>`
+  if (installedPlugins) {
+    toolboxXml += updateBlockCategory(installedPlugins)
+  }
+
+  return toolboxXml + `</xml>`
+}
+
+// A new toolbox for the same workspace, when the project's model changes:
+// unlike reload(), the program and the listeners on the workspace stay.
+const refreshToolbox = () => {
+  if (workspace.value) workspace.value.updateToolbox(buildToolbox())
+}
+
+const reload = initBlock => {
   const options = {
     theme: Theme,
     media: "media/",
@@ -71,29 +105,8 @@ const reload = initBlock => {
     workspace.value.dispose()
   }
 
-  //-------- load toolbox from currentboard ----------//  
   let targetBoard = workspaceStore.currentBoard
-  let toolboxXml = `<xml xmlns="https://developers.google.com/blockly/xml">`
-  if (targetBoard) {
-    let toolbox = targetBoard.toolbox
-
-    //check if toolbox is function
-    if (typeof toolbox === 'function') {
-      toolbox = toolbox()
-    }
-    toolboxXml += updateBlockCategory(toolbox, targetBoard.path)    
-  }
-
-  //-------- load toolbox from installed plugin ----------//
-  let installedPlugins = pluginStore.installed
-
-  // add blockly toolbox separator and note as plugin
-  toolboxXml += `<sep css-container="blocklySeperatorToolbox">test</sep>`
-  if (installedPlugins) {
-    toolboxXml += updateBlockCategory(installedPlugins)         
-  }
-  toolboxXml += `</xml>`  
-  options.toolbox = toolboxXml
+  options.toolbox = buildToolbox()
   console.log("Blockly",Blockly)
   workspace.value = Blockly.inject(blocklyDiv.value, options)
   workspace.value.scrollCenter()
@@ -170,7 +183,7 @@ onBeforeUnmount(() => {
 })
 // Simulator Add (End)
 
-defineExpose({ workspace,resizeWorkspace,undo,redo, reload, getSerializedWorkspace })
+defineExpose({ workspace,resizeWorkspace,undo,redo, reload, refreshToolbox, getSerializedWorkspace })
 </script>
 
 <template>

@@ -4,7 +4,7 @@ import { useWorkspaceStore } from "@/store/workspace"
 import { usePluginStore } from "@/store/plugin"
 import { LandmarkJson, pickByType } from "@/engine/model-formats"
 import { appPath } from "@/engine/board-paths"
-import { boardRuns, TRAINING } from "@/engine/extensions"
+import { boardRuns, isReadyModel, TRAINING } from "@/engine/extensions"
 
 // A model trained in the browser (model.json) runs on a board only when the
 // board's config lists the browser method for the project's type of model
@@ -205,7 +205,9 @@ export default class BoardProtocol {
   async uploadModelIfNeeded(fs) {
     const workspaceStore = useWorkspaceStore()
     const model = workspaceStore.model
-    if (!model || simOnlyModel()) return
+
+    // a ready-made model is on the board already (MaixPy's own): nothing to send
+    if (!model || simOnlyModel() || isReadyModel(model)) return
 
     const Format = pickByType(model.type)
     const blobs = await Format.readFromFS(fs, workspaceStore.id)

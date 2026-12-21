@@ -51,7 +51,8 @@
     },
     "boardOff": "Does not run on {board}",
     "simOn": "Runs on the KMV virtual board",
-    "simOff": "Does not run on the KMV virtual board"
+    "simOff": "Does not run on the KMV virtual board",
+    "trainReady": "The model comes ready"
   },
   "newLabel": {
     "title": "Add New Label",

@@ -6,11 +6,15 @@
 // The fields of an extension's config.js that this file reads:
 // - training: how its models are trained, in the order the Train page
 //   offers them (TRAINING). A new project starts with the first one its
-//   board runs. Without it: on Colab.
+//   board runs. Without it: on Colab. A type that comes with its model
+//   says pretrained, and is not trained.
+// - pretrained: the name of the model a type comes with (readyModel below),
+//   the name its blocks load it by on the board and in the simulator.
 // - web: true when the simulator in the IDE runs its models.
 // - landmark: what a model trained in the browser looks at, one of
 //   LANDMARK_KINDS in src/engine/landmarks/detectors.js.
-// - dataset: how its pictures or sounds go into a project file (DATASET).
+// - dataset: how its pictures or sounds go into a project file (DATASET);
+//   none for a type that comes with its model.
 // - blocks: which AI blocks of the board's toolbox its programs use (BLOCKS).
 // - blockWords: what some of those blocks say for this type, in place of the
 //   board's words: { [block]: { th, en } } (blockWords below).
@@ -18,10 +22,13 @@
 // And of a board's index.js:
 // - aiModels: { [extension id]: [training methods] }, the types of model
 //   the board runs by itself and, for each, the methods whose models it runs.
+// - aiBlocks: the kinds of AI blocks its toolbox has (BLOCKS); a type whose
+//   blocks it does not have is not offered on it, even in the simulator.
 
 export const TRAINING = Object.freeze({
   BROWSER: 'browser', // features and a small classifier, trained in the IDE
   COLAB: 'colab', // a CNN trained on the Colab server
+  PRETRAINED: 'pretrained', // nothing to train: the type comes with its model
 })
 
 export const DATASET = Object.freeze({
@@ -33,6 +40,7 @@ export const DATASET = Object.freeze({
 export const BLOCKS = Object.freeze({
   CLASSIFY: 'classify',
   DETECT: 'detect',
+  EVERYDAY_OBJECTS: 'everydayObjects', // the detect blocks with the ready-made detector
   VOICE: 'voice',
 })
 
@@ -81,14 +89,20 @@ export function whereItRuns(extension, board) {
   return { board: boardRuns(board, extension), web: webRuns(extension) }
 }
 
+// whether the board's toolbox has the AI blocks of this type
+export function boardHasBlocks(board, extension) {
+  return !Array.isArray(board?.aiBlocks) || board.aiBlocks.includes(extension?.blocks)
+}
+
 // The types a project on this board can choose, in their order. A type
-// whose models run neither on this board nor on the web is left out.
+// whose models run neither on this board nor on the web is left out, and
+// so is one whose blocks the board's toolbox does not have.
 export function typesFor(board, extensions) {
   return (extensions || [])
     .filter(extension => {
       const where = whereItRuns(extension, board)
 
-      return where.board || where.web
+      return (where.board || where.web) && boardHasBlocks(board, extension)
     })
     .sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER))
 }
@@ -126,4 +140,19 @@ export function landmarkFor(extension, method) {
 // project keeps a copy of its type's config from the day it was made.
 export function blockWords(extension, block) {
   return extensionById(idOf(extension))?.blockWords?.[block] || null
+}
+
+// The model a type comes with, as the project keeps it (workspace model),
+// or null for a type that is trained. Nothing to upload or save with the
+// project: the board has it (MaixPy's own models) and so has the IDE.
+export const READY_MODEL = 'pretrained'
+
+export function readyModel(extension) {
+  const name = extension?.pretrained
+
+  return name ? { name, type: READY_MODEL, hash: name } : null
+}
+
+export function isReadyModel(model) {
+  return model?.type === READY_MODEL
 }

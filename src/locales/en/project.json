@@ -11,5 +11,9 @@
   "selectModelTypeFailed": "Failed to select the model type",
   "confirmExampleTitle": "Confirm open example",
   "confirmExampleText": "All code in this project will be deleted, please save first!",
-  "storageInitFailed": "Failed to initialize storage."
+  "storageInitFailed": "Failed to initialize storage.",
+  "readyModel": "Ready: the blocks are in the AI category",
+  "readyModelTitle": "This project uses a ready-made model",
+  "readyModelText": "Its blocks are in the AI category. To train a model of your own, change the model type.",
+  "changeModelType": "Change model type"
 }

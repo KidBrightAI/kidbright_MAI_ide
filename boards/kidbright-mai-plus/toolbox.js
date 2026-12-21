@@ -6,7 +6,7 @@ import { hasPoints } from "@/engine/landmarks/skeleton"
 // a title must not break the toolbox XML
 const xmlText = text => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")
 
-// detect, then read the boxes: the same blocks for the project's detector and the everyday-object one
+// detect, then read the boxes: the same blocks for a trained detector and the everyday-object one
 const blockAIDetectionUse = `
 <block type="maix3_nn_yolo_detect"></block>
 <block type="variables_set">
@@ -32,18 +32,18 @@ const blockAIDetectionUse = `
   </block>
 </value>
 </block>`
-// no training needed: YOLO11n on the 80 COCO classes (see maix3_nn_yolo_load_coco)
-const blockAIEverydayObjects = withUse => `
-<label text="${t('toolbox.label.everydayObjects')}"></label>
-<block type="maix3_nn_yolo_load_coco"></block>
-${withUse ? blockAIDetectionUse : ''}`
-
 // The AI blocks of each kind of model, under the name of the project's type
 // of model. Its extension says which kind it uses (`blocks` in its config).
 const AI_BLOCKS = {
   [BLOCKS.DETECT]: label => `
 <label text="${label}"></label>
 <block type="maix3_nn_yolo_load"></block>
+${blockAIDetectionUse}`,
+
+  // the ready-made detector, YOLO11n on the 80 COCO classes: nothing to train
+  [BLOCKS.EVERYDAY_OBJECTS]: label => `
+<label text="${label}"></label>
+<block type="maix3_nn_yolo_load_coco"></block>
 ${blockAIDetectionUse}`,
 
   // the draw block for the types whose model finds points (hand, face, body)
@@ -76,20 +76,13 @@ export default function () {
     return workspaceStore.model
   }
 
-  // The project's own model blocks when it has a model, else a line that
-  // says how to make one. The everyday-object detector is object detection
-  // without training, so it comes with the detection blocks (with the
-  // detect and read blocks again unless the project's own are those) and in
-  // a project that has no type of model yet; a hand pose project does not
-  // get it.
+  // the blocks of the project's one model, under the name of its type; the
+  // AI category is there only once the project has a model (isHasAI)
   const categoryByModelType = () => {
     const { extension } = useWorkspaceStore()
-    const blocks = isHasAI() ? AI_BLOCKS[extension?.blocks] : null
-    const title = extension ? `<label text="${xmlText(localized(extension.title))}"></label>` : ""
-    const own = blocks ? blocks(xmlText(localized(extension.title)), extension) : `${title}<label text="${xmlText(t("toolbox.label.noModelYet"))}"></label>`
-    const everyday = !extension || extension.blocks === BLOCKS.DETECT
+    const blocks = AI_BLOCKS[extension?.blocks]
 
-    return own + (everyday ? blockAIEverydayObjects(!(blocks && extension.blocks === BLOCKS.DETECT)) : "")
+    return blocks ? blocks(xmlText(localized(extension.title)), extension) : ""
   }
 
   return [
@@ -143,7 +136,7 @@ export default function () {
         },
       ],
     },
-    true ?
+    isHasAI() ?
       {
         name: t("toolbox.category.ai"),
         color: "#5ba58c",
