@@ -39,6 +39,7 @@ const submitLabel = () => {
           v-model="labelName"
           :label="$t('dialog.newLabel.name')"
           outlined
+          @keyup.enter="labelName.length && submitLabel()"
         />
       </VCardText>
       <VCardActions>

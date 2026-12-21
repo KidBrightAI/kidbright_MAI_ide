@@ -50,6 +50,7 @@ watch(isDialogVisible, newVal => {
           v-model="labelName"
           :label="!props.labelName ? $t('dialog.addEditLabel.name') : $t('dialog.addEditLabel.editName')"
           outlined
+          @keyup.enter="labelName.length && submitLabel()"
         />
       </VCardText>
       <VCardActions>
