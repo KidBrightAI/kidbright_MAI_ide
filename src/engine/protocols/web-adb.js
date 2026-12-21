@@ -201,7 +201,10 @@ export class WebAdbHandler extends BoardProtocol {
     const sync = this._sync || await this.adb.sync()
     try {
       const s = await sync.lstat(path)
-      return { exists: true, size: s.size }
+
+      // ADB gives the size as a BigInt, which never equals a Blob's size
+      // (a number): every upload sent the model files again
+      return { exists: true, size: Number(s.size) }
     } catch (e) {
       return { exists: false, size: 0 }
     } finally {
