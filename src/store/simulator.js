@@ -525,8 +525,10 @@ if 'maix' not in sys.modules:
                         return self
                     shape[name] = value
                 color = shape.pop('color')
-                for name in [n for n in shape if n != 'kind']:
+                for name in [n for n in shape if n not in ('kind', 'text')]:
                     shape[name] = float(shape[name])
+                if 'text' in shape:
+                    shape['text'] = str(shape['text'])
                 ok = isinstance(color, (tuple, list)) and len(color) >= 3
                 shape['color'] = [int(c) for c in (color if ok else _KMV_WHITE)[:3]]
                 self._kmv_shapes.append(shape)
@@ -534,6 +536,10 @@ if 'maix' not in sys.modules:
                 pass
             return self
         def draw_string(self, *args, **kwargs):
+            # ข้อความบนภาพจากกล้อง: วาดทับภาพกล้องบนจอบอร์ดแบบเดียวกับรูปอื่น ไม่ใช้ DRAW_TEXT
+            # เพราะ DRAW_TEXT ทำให้ KMV สลับจอไปโหมดข้อความและหยุดแสดงภาพกล้อง (ทดสอบ 2026-12-21 ทั้งสองบอร์ด)
+            if self.__dict__.get('_kmv_camera'):
+                return self._kmv_shape('text', (('x', None), ('y', None), ('text', None), ('color', _KMV_WHITE), ('scale', 1), ('thickness', 1)), args, kwargs)
             try:
                 import js
                 if hasattr(js, 'writePinToKMV'):
@@ -609,7 +615,9 @@ if 'maix' not in sys.modules:
                         js.startIdeBackgroundWebcam(self.w if self._explicit_size else None, self.h if self._explicit_size else None)
             except Exception:
                 pass
-            return _MockImage(size=(self.w, self.h))
+            img = _MockImage(size=(self.w, self.h))
+            img._kmv_camera = True
+            return img
         def read(self, *args, **kwargs):
             return self.capture(*args, **kwargs)
         def width(self, *args, **kwargs):
@@ -822,6 +830,10 @@ if 'maix' not in sys.modules:
     _m.image.Image = _MockImage
     _m.image.new = lambda *args, **kwargs: _MockImage()
     _m.image.open = lambda *args, **kwargs: _MockImage()
+    # บล็อกเปิดไฟล์ภาพ (image.load), สร้างภาพจาก bytes และแปลงรูปแบบภาพของ MaixCAM: ในซิมได้ภาพว่างแทน
+    _m.image.load = lambda *args, **kwargs: _MockImage()
+    _m.image.from_bytes = lambda *args, **kwargs: _MockImage(size=(int(args[0]), int(args[1])) if len(args) >= 2 else (240, 240))
+    _m.image.Format = type('Format', (), {name: i for i, name in enumerate(('FMT_RGB888', 'FMT_BGR888', 'FMT_RGBA8888', 'FMT_BGRA8888', 'FMT_RGB565', 'FMT_BGR565', 'FMT_GRAYSCALE', 'FMT_JPEG', 'FMT_PNG'))})
     _m.image.Color = _MockColor
     _m.gpio = _gpio_mod
     _m.GPIO = _MockGPIO

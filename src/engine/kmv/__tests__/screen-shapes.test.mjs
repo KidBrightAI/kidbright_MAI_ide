@@ -39,6 +39,9 @@ function fakeCtx() {
     stroke() {
       ops.push(['stroke', this.strokeStyle, this.lineWidth])
     },
+    fillText(text, x, y) {
+      ops.push(['fillText', text, x, y, this.font, this.textBaseline, this.fillStyle])
+    },
   }
 }
 
@@ -112,6 +115,16 @@ test('a cross is two lines through its centre; an arrow has a head at its end', 
     assert.ok(close(moves[i][1], 100 - leg) && close(moves[i][2], -sign * leg), `head stroke ${i}`)
     assert.deepEqual(moves[i + 1], ['lineTo', 100, 0])
   }
+})
+
+test('text from a camera picture: top-left at (x, y), about 16 picture pixels tall per scale', () => {
+  const ctx = fakeCtx()
+  drawShapes(ctx, [
+    { kind: 'text', x: 10, y: 20, text: 'cat', color: [255, 255, 0], scale: 2, thickness: 2 },
+    { kind: 'text', x: 10, y: 20, text: 42 },
+  ], { kx: 2, ky: 1.5 })
+  assert.deepEqual(ctx.ops, [['fillText', 'cat', 20, 30, 'bold 48px sans-serif', 'top', 'rgb(255, 255, 0)']], 'text must be a string')
+  assert.equal(isShape({ kind: 'text', x: 1, y: 2, text: '' }), true)
 })
 
 test('shapes without a colour or thickness are white and one pixel wide', () => {

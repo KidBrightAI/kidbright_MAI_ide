@@ -1,7 +1,8 @@
-// สิ่งที่โปรแกรมวาดลงภาพในซิม: สี่เหลี่ยม เส้น ลูกศร วงกลม วงรี และกากบาท
+// สิ่งที่โปรแกรมวาดลงภาพในซิม: สี่เหลี่ยม เส้น ลูกศร วงกลม วงรี กากบาท และข้อความบนภาพจากกล้อง
 // mock ภาพของซิม (_MockImage ใน src/store/simulator.js) จำไว้ตอนโปรแกรมวาด แล้ว disp.show() ส่งมาเป็น JSON
 // จอบอร์ดในซิมแสดงภาพกล้องสดจาก IDE ไม่ใช่ภาพที่โปรแกรมส่งไปแสดง จึงวาดสิ่งเหล่านี้ทับภาพกล้องแทน (drawOnScreen ใน ai/sim-ai.js)
-// ข้อความยังขึ้นจอด้วยพิน DRAW_TEXT ของ KMV เหมือนเดิม ไฟล์นี้ไม่มี DOM จึงทดสอบด้วย node ได้
+// ข้อความบนภาพอื่น (เช่นบล็อกแสดงข้อความบนจอ) ยังขึ้นจอด้วยพิน DRAW_TEXT ของ KMV เหมือนเดิม
+// ไฟล์นี้ไม่มี DOM จึงทดสอบด้วย node ได้
 
 // พิกัดที่แต่ละชนิดต้องมี ชื่อตามที่ _MockImage ส่งมา
 export const FIELDS = Object.freeze({
@@ -12,6 +13,7 @@ export const FIELDS = Object.freeze({
   circle: ['x', 'y', 'radius'],
   ellipse: ['x', 'y', 'a', 'b', 'angle', 'start', 'end'],
   cross: ['x', 'y', 'size'],
+  text: ['x', 'y'], // draw_string บนภาพจากกล้อง: มุมซ้ายบนของข้อความ
 })
 
 // ความหนาติดลบคือระบายทึบ ใช้ได้กับรูปที่มีพื้นที่
@@ -22,7 +24,9 @@ const rad = deg => (deg * Math.PI) / 180
 export function isShape(shape) {
   const fields = shape && Object.hasOwn(FIELDS, shape.kind) ? FIELDS[shape.kind] : null
 
-  return Boolean(fields) && fields.every(name => Number.isFinite(shape[name]))
+  if (!fields || !fields.every(name => Number.isFinite(shape[name]))) return false
+
+  return shape.kind !== 'text' || typeof shape.text === 'string'
 }
 
 // JSON จาก disp.show() เป็นรายการรูป ข้ามรายการที่อ่านไม่ได้
@@ -77,12 +81,27 @@ const PATH = {
 
 const cssColor = c => (Array.isArray(c) && c.length >= 3 ? `rgb(${c[0]}, ${c[1]}, ${c[2]})` : 'rgb(255, 255, 255)')
 
+// draw_string ของ MaixPy: มุมซ้ายบนอยู่ที่ (x, y) ตัวอักษรสูงราว 16 พิกเซลของภาพต่อ scale 1
+function drawText(ctx, s, kx, ky) {
+  const scale = Number.isFinite(s.scale) && s.scale > 0 ? s.scale : 1
+  ctx.save()
+  ctx.font = `${s.thickness > 1 ? 'bold ' : ''}${Math.max(6, Math.round(16 * scale * ky))}px sans-serif`
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = cssColor(s.color)
+  ctx.fillText(s.text, s.x * kx, s.y * ky)
+  ctx.restore()
+}
+
 // วาดรูปที่โปรแกรมวาดลงภาพ (พิกัดในภาพ) ลง canvas 2D ที่ย่อภาพด้วย kx, ky
 // เส้นทางสร้างในพิกัดของภาพภายใต้ scale ส่วนความหนาของเส้นคิดหลังคืนค่า จึงหนาตามสัดส่วนเดียวกับภาพ
 export function drawShapes(ctx, shapes, { kx = 1, ky = kx } = {}) {
   const k = (kx + ky) / 2
   for (const shape of shapes || []) {
     if (!isShape(shape)) continue
+    if (shape.kind === 'text') {
+      drawText(ctx, shape, kx, ky)
+      continue
+    }
     const thickness = Number.isFinite(shape.thickness) ? shape.thickness : 1
     ctx.beginPath()
     ctx.save()

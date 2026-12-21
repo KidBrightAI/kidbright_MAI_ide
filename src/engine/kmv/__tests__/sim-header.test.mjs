@@ -74,6 +74,25 @@ disp.show(cam.read())
   assert.deepEqual(cleared, [], 'a new picture with nothing drawn clears the screen')
 })
 
+test('text on a camera picture is drawn over the camera; text on other pictures still goes to KMV as DRAW_TEXT', () => {
+  const calls = run(`
+from maix import camera, display, image
+disp = display.Display()
+cam = camera.Camera(disp.width(), disp.height())
+img = cam.read()
+img.draw_string(10, 20, str('cat'), scale=2, thickness=1, color=image.Color.from_rgb(255, 255, 0))
+disp.show(img)
+blank = image.Image(240, 240)
+blank.draw_string(5, 6, 'hi', scale=1, color=image.Color.from_rgb(255, 255, 255))
+disp.show(blank)
+`)
+  const [[onCamera], [onBlank]] = shows(calls)
+  assert.deepEqual(onCamera, [{ kind: 'text', x: 10, y: 20, text: 'cat', scale: 2, thickness: 1, color: [255, 255, 0] }])
+  assert.deepEqual(onBlank, [], 'the blank picture is drawn by KMV, not over the camera')
+  const texts = calls.filter(c => c[0] === 'pin' && c[1] === 'DRAW_TEXT').map(c => c[2])
+  assert.deepEqual(texts, ['1,hi,5,6,1,1'], 'only the text on the blank picture switches KMV to its text screen')
+})
+
 test('V831: rectangles from two corners, and display.show()', () => {
   const calls = run(`
 from maix import display, image
@@ -82,6 +101,19 @@ img.draw_rectangle(50, 40, 10, 20, color=(255, 255, 0), thickness=2)
 display.show(img)
 `)
   assert.deepEqual(shows(calls), [[[{ kind: 'box', x1: 50, y1: 40, x2: 10, y2: 20, thickness: 2, color: [255, 255, 0] }], 240, 240]])
+})
+
+test('MaixCAM picture blocks that open a file, build from bytes or change format run in the simulator', () => {
+  const calls = run(`
+from maix import display, image
+disp = display.Display()
+img1 = image.load("./tmp.png")
+img2 = image.from_bytes(int(64), int(48), image.Format.FMT_RGB888, b"")
+img3 = img1.to_format(image.Format.FMT_GRAYSCALE)
+img2.draw_rect(1, 2, 3, 4, color=image.Color.from_rgb(1, 2, 3), thickness=1)
+disp.show(img2)
+`)
+  assert.deepEqual(shows(calls), [[[{ kind: 'rect', x: 1, y: 2, w: 3, h: 4, thickness: 1, color: [1, 2, 3] }], 64, 48]])
 })
 
 test('drawing calls the simulator cannot read are skipped, and the program keeps running', () => {
