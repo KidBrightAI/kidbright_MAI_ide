@@ -203,7 +203,7 @@ lint ของ repo ยังมี error เดิมค้างอยู่�
 - `src/pages/index.vue` เรียก `boardStore.upload()` โดยไม่มี try/catch ทำให้ toast อัปโหลดไม่สำเร็จไม่เคยขึ้นในโหมด Run และการเปิด dialog WiFi โดยไม่มีบอร์ดทำให้เกิด unhandled rejection
 - `src/engine/protocols/web-adb.js` `rebootBoard()` ไม่ได้เรียก `SingletonShell.destroyInstance()` ต่างจาก disconnect
 - โค้ดตาย: `src/components/InputConnection/SoundCapture.vue`, ไฟล์ขนาด 0 ไบต์ใน InputConnection และ `DeleteProjectDialog.vue`, block ส่วนใหญ่ใน `src/blocks` และ `blocks_pin.js`/`blocks_maix_v4.js` ของบอร์ดที่ไม่อยู่ใน toolbox, ตัวแปรและ import ที่ไม่ใช้ใน Header, Footer, SidePanel, NewProjectDialog และ Train.vue ทั้งสามชุดที่เป็นไฟล์เหมือนกันทุกไบต์
-- ตัวอย่างใน `boards/*/examples` ทั้ง 4 ชุดเป็น placeholder (main.py คือ hello world และ readme เป็นข้อความชุดหุ่นยนต์) และปุ่มเปิดตัวอย่างใน Header ถูกคอมเมนต์ไว้ จึงยังไม่ได้เขียน readme ภาษาอังกฤษ แต่ `parseExamples` รองรับ `readme.en.md` แล้ว
+- ตัวอย่างใน `boards/*/examples` ทั้ง 4 ชุดเป็น placeholder (main.py คือ hello world และ readme เป็นข้อความชุดหุ่นยนต์) และปุ่มเปิดตัวอย่างใน Header ถูกคอมเมนต์ไว้ จึงลบออกแล้วเมื่อ 2026-12-21 ถ้าจะมีตัวอย่างจริง ให้ใส่ที่ `boards/<id>/examples/<ชื่อ>/` (readme.md, workspace.json, main.py) แล้วเปิดปุ่มใน Header `parseExamples` รองรับ `readme.en.md` แล้ว
 - พิมพ์ผิดเดิมที่ตอนนี้แก้ได้ที่เดียวใน en.json ของบอร์ด: "tickness", "drawellipse" และชื่อ block `maix3_display_dislay`
 
 ## คำแปล block ที่ควรให้ครูทบทวน

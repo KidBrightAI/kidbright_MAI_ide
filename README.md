@@ -196,7 +196,6 @@ workspace_ide/
 │   │   │   ├── generators_image.js  generators_gpio.js    generators_pin.js
 │   │   │   └── generators_ai.js
 │   │   ├── libs/                 #     Python libraries deployed to board
-│   │   ├── examples/             #     Example projects (workspace.json per example)
 │   │   └── scripts/              #     MJPEG server, RPyC integration
 │   │
 │   └── kidbright-mai-plus/        #   MaixCAM CV181x board (cvimodel, websocket-shell)
