@@ -1,3 +1,9 @@
 {
-  "KB_COMMON_WHILE_LOOP": "ขณะที่ %1 ทำ %2"
+  "KB_COMMON_WHILE_LOOP": "ขณะที่ %1 ทำ %2",
+  "VARIABLES_SET": "กำหนด %1 เป็น %2",
+  "MATH_CHANGE_TITLE": "เพิ่มค่า %1 อีก %2",
+  "LISTS_CREATE_WITH_INPUT_WITH": "สร้างรายการด้วย",
+  "CONTROLS_FOREACH_TITLE": "สำหรับแต่ละ %1 ในรายการ %2",
+  "PROCEDURES_DEFNORETURN_TITLE": "ฟังก์ชัน",
+  "PROCEDURES_DEFRETURN_TITLE": "ฟังก์ชัน"
 }

@@ -61,6 +61,8 @@ Blockly.setLocale(currentLocale() === 'th' ? BlocklyMsgTh : BlocklyMsgEn)
 // reference them as %{BKY_KB_...}, so the active language's tables are
 // merged into Blockly.Msg here, before any block is defined.
 // scripts/i18n-check.mjs verifies that each referenced key exists.
+// src/blocks/locales/th.json also corrects a few of Blockly's own Thai
+// messages (VARIABLES_SET "set %1 to %2" read "until", for one).
 const blocklyMsgTables = {
   ...import.meta.glob('boards/*/locales/*.json', { eager: true }),
   ...import.meta.glob('plugins/*/locales/*.json', { eager: true }),
