@@ -648,24 +648,27 @@
       return v.videoHeight || 0;
     };
 
-    // คืนค่าแหล่งภาพสำหรับ GLctx.texSubImage2D (ถ้าขนาดตรงกับ Texture จะใช้ <video> ตรงแบบ Zero-copy)
+    // คืนค่าแหล่งภาพสำหรับ GLctx.texSubImage2D: วาดลง <canvas> ขนาดเท่า Texture ทุกครั้ง
+    // ไม่ส่ง <video> ตรง เพราะเมื่อ IDE ตั้งความละเอียดกล้อง (applyConstraints แบบ crop-and-scale)
+    // videoWidth/videoHeight บอกขนาดที่ขอ (เช่น 240×240) แต่เฟรมจริงที่ WebGL อัปโหลดใหญ่กว่า (เช่น 480×480)
+    // texSubImage2D จึงได้ INVALID_VALUE ทุกเฟรมและจอบอร์ดขึ้นสีขาว (ทดสอบ 2026-12-21)
     window.getIDEWebcamFrameSource = function (destWidth, destHeight) {
       var v = window.getIDEWebcamVideo();
       if (!v) return null;
 
-      if (!destWidth || !destHeight || (v.videoWidth === destWidth && v.videoHeight === destHeight)) {
-        return v;
-      }
+      var w = destWidth || v.videoWidth;
+      var h = destHeight || v.videoHeight;
+      if (!w || !h) return null;
 
       if (!_ideWebcamResizeCanvas) {
         _ideWebcamResizeCanvas = document.createElement("canvas");
       }
-      if (_ideWebcamResizeCanvas.width !== destWidth || _ideWebcamResizeCanvas.height !== destHeight || !_ideWebcamResizeCtx) {
-        _ideWebcamResizeCanvas.width = destWidth;
-        _ideWebcamResizeCanvas.height = destHeight;
+      if (_ideWebcamResizeCanvas.width !== w || _ideWebcamResizeCanvas.height !== h || !_ideWebcamResizeCtx) {
+        _ideWebcamResizeCanvas.width = w;
+        _ideWebcamResizeCanvas.height = h;
         _ideWebcamResizeCtx = _ideWebcamResizeCanvas.getContext("2d");
       }
-      _ideWebcamResizeCtx.drawImage(v, 0, 0, v.videoWidth, v.videoHeight, 0, 0, destWidth, destHeight);
+      _ideWebcamResizeCtx.drawImage(v, 0, 0, w, h);
       return _ideWebcamResizeCanvas;
     };
 
