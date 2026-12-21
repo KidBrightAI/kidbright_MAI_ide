@@ -133,11 +133,38 @@ class FakeNN:
 
 maix = types.ModuleType('maix')
 maix.nn = types.SimpleNamespace(HandLandmarks=FakeHandLandmarks, Classifier=FakeClassifier, YOLOv8=FakeYOLOv8, FaceLandmarks=FakeFaceLandmarks, YOLO11=FakeYOLO11, NN=FakeNN)
-maix.image = types.SimpleNamespace(Fit=types.SimpleNamespace(FIT_COVER='cover', FIT_CONTAIN='contain', FIT_FILL='fill'))
+maix.image = types.SimpleNamespace(
+    Fit=types.SimpleNamespace(FIT_COVER='cover', FIT_CONTAIN='contain', FIT_FILL='fill'),
+    Color=types.SimpleNamespace(from_rgb=lambda r, g, b: ('rgb', r, g, b)),
+)
 sys.modules['maix.image'] = maix.image
 sys.modules['maix'] = maix
 
 import classifier_runtime as cr  # noqa: E402
+
+
+class FakeImage:
+    """maix.image.Image: records what is drawn; maix takes int coordinates only"""
+
+    def __init__(self, w=640, h=480):
+        self.w, self.h = w, h
+        self.lines, self.circles = [], []
+
+    def width(self):
+        return self.w
+
+    def height(self):
+        return self.h
+
+    def draw_line(self, x1, y1, x2, y2, color, thickness=1):
+        assert all(type(v) is int for v in (x1, y1, x2, y2, thickness)), 'maix wants ints'
+        self.lines.append((x1, y1, x2, y2, color, thickness))
+        return self
+
+    def draw_circle(self, x, y, radius, color, thickness=1):
+        assert all(type(v) is int for v in (x, y, radius, thickness)), 'maix wants ints'
+        self.circles.append((x, y, radius, color, thickness))
+        return self
 
 
 class LandmarkPathTest(unittest.TestCase):
@@ -247,6 +274,87 @@ class LandmarkPathTest(unittest.TestCase):
         with self.assertRaises(RuntimeError) as ctx:
             cr.Classifier('img', ['even', 'odd'])
         self.assertIn('mobilenet_v2_no_top.mud', str(ctx.exception))
+
+    def test_draw_block_draws_the_hand_found_by_classify(self):
+        model = FX['models']['knn']
+        self.save('k.json', model)
+        clf = cr.Classifier('k', model['labels'])
+        img = FakeImage()
+        self.assertIs(clf.draw(img), img)
+        self.assertEqual((img.lines, img.circles), ([], []), 'nothing classified yet')
+
+        points = FX['features'][0]['points']
+        FakeHandLandmarks.hands = [FakeHand(points, 0.9)]
+        clf.classify(img)
+        clf.draw(img)
+        self.assertEqual(len(img.lines), len(cr.SKELETON['hand']))
+        self.assertEqual(len(img.circles), 21)
+        x, y, radius, color, thickness = img.circles[0]
+        self.assertEqual((x, y), (int(points[0][0]), int(points[0][1])), 'in the pixels of the picture')
+        self.assertEqual((radius, thickness), (640 // 120, -1), 'a filled dot sized to the picture')
+        self.assertEqual(color, ('rgb',) + cr.POINT_RGB)
+        self.assertEqual(img.lines[0][4], ('rgb',) + cr.LINE_RGB)
+
+        FakeHandLandmarks.hands = []
+        clf.classify(img)
+        after = FakeImage()
+        clf.draw(after)
+        self.assertEqual((after.lines, after.circles), ([], []), 'no hand in the last picture: nothing')
+        self.assertIsNone(clf.draw(None), 'an empty input draws nothing')
+
+    def test_draw_block_leaves_out_hidden_body_points_and_draws_face_points_only(self):
+        import landmark_classifier as lc
+        bodies = [case['points'] for case in FX['pose'][:2]]
+        self.save('b.json', self.knn('pose17', 'body', [lc.pose17_features(p) for p in bodies], ['stand', 'wave']))
+        clf = cr.Classifier('b', ['stand', 'wave'])
+        flat = [int(v) for p in bodies[1] for v in (p[0], p[1])]
+        flat[18:20] = [-1, -1]  # point 9, the left wrist, not seen
+        FakeYOLO11.people = [FakeBox(0.8, flat)]
+        clf.classify(object())
+        img = FakeImage()
+        clf.draw(img)
+        pts = [(flat[i * 2], flat[i * 2 + 1]) for i in range(17)]
+        seen = [p[0] >= 0 and p[1] >= 0 for p in pts]
+        self.assertEqual(len(img.circles), sum(seen))
+        self.assertEqual(len(img.lines), sum(1 for a, b in cr.SKELETON['body'] if seen[a] and seen[b]))
+        wrist = (pts[7][0], pts[7][1])
+        self.assertFalse(any(line[:2] == wrist and line[2:4] == (-1, -1) for line in img.lines), 'no line to the hidden wrist')
+        self.assertFalse(any(-1 in line[:4] for line in img.lines))
+
+        faces = [case['points'] for case in FX['face'][:2]]
+        self.save('f.json', self.knn('face97', 'face', [lc.face97_features(p) for p in faces], ['smile', 'calm']))
+        clf = cr.Classifier('f', ['smile', 'calm'])
+        FakeYOLOv8.faces = [FakeBox(0.9)]
+        FakeFaceLandmarks.face = [(p[0], p[1]) for p in faces[1]]
+        clf.classify(object())
+        img = FakeImage()
+        clf.draw(img)
+        self.assertEqual((len(img.lines), len(img.circles)), (0, 478))
+        self.assertEqual(img.circles[0][2], 1, 'face points are small')
+
+    def test_draw_block_draws_nothing_for_models_without_points(self):
+        img = FX['image']
+        self.save('img.json', img['model'])
+        clf = cr.Classifier('img', ['even', 'odd'])
+        FakeNN.features = img['cases'][0]['values']
+        clf.classify('frame')
+        pic = FakeImage()
+        clf.draw(pic)
+        self.assertEqual((pic.lines, pic.circles), ([], []), 'whole-image features are not points')
+        mud = cr.Classifier('xyz', ['a', 'b'])
+        mud.classify(object())
+        mud.draw(pic)
+        self.assertEqual((pic.lines, pic.circles), ([], []))
+
+    def test_lines_match_the_ide(self):
+        import re
+        with open(os.path.join(ROOT, 'src', 'engine', 'landmarks', 'skeleton.js')) as f:
+            js = f.read()
+        for kind in ('hand', 'body'):
+            text = re.search(kind + r": pairs\('([^']+)'\)", js).group(1)
+            pairs = tuple(tuple(int(v) for v in pair.split('-')) for pair in text.split(' '))
+            self.assertEqual(cr.SKELETON[kind], pairs, kind)
+        self.assertEqual(cr.SKELETON['face'], ())
 
     def test_mud_models_keep_the_npu_path(self):
         clf = cr.Classifier('xyz', ['a', 'b'])

@@ -16,14 +16,51 @@ features and arithmetic as the IDE:
 - image (whole image, transfer learning): mobilenet_v2_no_top.mud, the
   ImageNet MobileNetV2 without its last layer that MaixPy's
   nn.SelfLearnClassifier uses; its 1280 features feed the classifier
+
+draw(img), the draw block, draws the hand, face or body points that the
+last classify() found on the picture, as the IDE draws them.
 """
 import os
 
-from maix import nn
+from maix import image, nn
 
 MODEL_DIR = "/root/model"
 MAIXPY_MODELS = "/root/models"
 EMPTY = {"label": "None", "class_id": -1, "probability": 0.0}
+
+# What the draw block draws: the lines between points as the IDE draws them
+# (src/engine/landmarks/skeleton.js), MediaPipe's 21 hand points and COCO's
+# 17 body points; a face gets its points only. The same colours too.
+SKELETON = {
+    "hand": ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (5, 9), (9, 10), (10, 11),
+             (11, 12), (9, 13), (13, 14), (14, 15), (15, 16), (13, 17), (0, 17), (17, 18), (18, 19), (19, 20)),
+    "body": ((5, 6), (5, 7), (7, 9), (6, 8), (8, 10), (5, 11), (6, 12), (11, 12), (11, 13), (13, 15), (12, 14),
+             (14, 16), (0, 1), (0, 2), (1, 3), (2, 4)),
+    "face": (),
+}
+LINE_RGB = (0, 230, 118)
+POINT_RGB = (255, 23, 68)
+
+
+def _seen(p):
+    # a body point the model does not see is -1
+    return p[0] >= 0 and p[1] >= 0
+
+
+def draw_points(img, kind, points):
+    """Lines and points of one hand, face or body on img, in its pixels.
+    maix.image takes int coordinates only, and thickness -1 fills a circle."""
+    size = max(img.width(), img.height())
+    radius = max(1, int(size / (350 if kind == "face" else 120)))
+    line = image.Color.from_rgb(*LINE_RGB)
+    dot = image.Color.from_rgb(*POINT_RGB)
+    for a, b in SKELETON[kind]:
+        pa, pb = points[a], points[b]
+        if _seen(pa) and _seen(pb):
+            img.draw_line(int(pa[0]), int(pa[1]), int(pb[0]), int(pb[1]), line, max(1, int(radius * 0.6)))
+    for p in points:
+        if _seen(p):
+            img.draw_circle(int(p[0]), int(p[1]), radius, dot, -1)
 
 
 class _Hand:
@@ -115,12 +152,21 @@ class _Landmarks:
         self._classifier = LandmarkClassifier(path, labels=labels)
         _check_maixpy_models(self._classifier.landmark)
         self._find = FINDERS[self._classifier.landmark]()
+        self._kind = self._classifier.landmark
+        self._points = None
 
     def classify(self, img):
         points = self._find(img)
+
+        # the points of the last picture, for draw(); a whole-image model has features, not points
+        self._points = points if self._kind in SKELETON else None
         if points is None:
             return dict(EMPTY)
         return self._classifier.classify_points(points)
+
+    def draw(self, img):
+        if self._points is not None:
+            draw_points(img, self._kind, self._points)
 
 
 class Classifier:
@@ -156,6 +202,15 @@ class Classifier:
             "class_id":    idx,
             "probability": float(result[0][1]),
         }
+
+    def draw(self, img):
+        """The draw block: the hand, face or body points that the last classify()
+        found, drawn on img (the same picture, so in its pixels). Nothing when
+        none were found or when the model has no points (a .mud model or a
+        whole-image one)."""
+        if img is not None and self._landmarks is not None:
+            self._landmarks.draw(img)
+        return img
 
     def __del__(self):
         try:

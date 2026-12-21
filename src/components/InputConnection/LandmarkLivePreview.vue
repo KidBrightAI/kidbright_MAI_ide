@@ -2,7 +2,7 @@
 import { useI18n } from "vue-i18n"
 import { bestObject } from "@/engine/landmarks/detector"
 import { sharedDetector } from "@/engine/landmarks/detectors"
-import { pointRadius, skeletonLines, visiblePoints } from "@/engine/landmarks/skeleton"
+import { drawLandmarks } from "@/engine/landmarks/skeleton"
 
 // The camera's live picture with the points found in it, over the camera
 // view of the Capture step: the student sees whether the hand (face, body)
@@ -93,26 +93,6 @@ function detect(el, w, h) {
     })
 }
 
-// lines and points as on the dataset pictures (LandmarkImageDisplay)
-function drawPoints(ctx, k, dx, dy) {
-  const r = pointRadius(props.kind, found.w, found.h) * k
-  ctx.strokeStyle = "#00e676"
-  ctx.lineWidth = r * 0.6
-  ctx.lineCap = "round"
-  for (const [[x1, y1], [x2, y2]] of skeletonLines(props.kind, found.points)) {
-    ctx.beginPath()
-    ctx.moveTo(dx + x1 * k, dy + y1 * k)
-    ctx.lineTo(dx + x2 * k, dy + y2 * k)
-    ctx.stroke()
-  }
-  ctx.fillStyle = "#ff1744"
-  for (const [x, y] of visiblePoints(found.points)) {
-    ctx.beginPath()
-    ctx.arc(dx + x * k, dy + y * k, r, 0, Math.PI * 2)
-    ctx.fill()
-  }
-}
-
 function draw(el, w, h) {
   const cv = canvas.value
   const dpr = window.devicePixelRatio || 1
@@ -131,8 +111,9 @@ function draw(el, w, h) {
   ctx.fillRect(0, 0, cw, ch)
   ctx.drawImage(el, dx, dy, w * k, h * k)
 
-  // the detector saw the frame at the same size (grab), so its points scale the same way
-  if (found && found.w === w && found.h === h) drawPoints(ctx, k, dx, dy)
+  // the detector saw the frame at the same size (grab), so its points scale the same way;
+  // lines and points as on the dataset pictures (LandmarkImageDisplay)
+  if (found && found.w === w && found.h === h) drawLandmarks(ctx, { kind: props.kind, ...found }, { kx: k, dx, dy })
 }
 
 function tick() {

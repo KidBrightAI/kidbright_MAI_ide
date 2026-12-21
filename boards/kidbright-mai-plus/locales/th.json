@@ -88,5 +88,7 @@
   "KB_MAIPLUS_PIN_ANALOG_READ": "อ่านแอนะล็อกขา %1",
   "KB_MAIPLUS_PIN_ANALOG_READ_TOOLTIP": "อ่านค่าแอนะล็อกจากขา Ax ในช่วง 0 - 4095",
   "KB_MAIPLUS_PIN_ANALOG_WRITE": "เขียน PWM %1 ไปที่ขา %2",
-  "KB_MAIPLUS_PIN_ANALOG_WRITE_TOOLTIP": "เขียนค่า PWM 0 ถึง 1023 ไปที่ขาใดก็ได้"
+  "KB_MAIPLUS_PIN_ANALOG_WRITE_TOOLTIP": "เขียนค่า PWM 0 ถึง 1023 ไปที่ขาใดก็ได้",
+  "KB_MAIPLUS_MAIX3_NN_CLASSIFY_DRAW": "วาดจุดที่เจอลงบนภาพ %1",
+  "KB_MAIPLUS_MAIX3_NN_CLASSIFY_DRAW_TOOLTIP": "วาดจุดและเส้นที่โมเดลเจอในภาพล่าสุดที่จำแนก ลงบนภาพนี้ แล้วแสดงภาพบนจอเพื่อดู"
 }

@@ -6,6 +6,7 @@
 import { toast } from 'vue3-toastify'
 import { ideWebcamFrames } from './ide-webcam-frames'
 import { VisionRuntime } from './vision'
+import { drawLandmarks } from '@/engine/landmarks/skeleton'
 import aiSource from '@/engine/kmv/py/kmv_ai.py?raw'
 import { readSimModel } from '@/engine/model-formats'
 import { t } from '@/plugins/i18n'
@@ -117,10 +118,24 @@ export const simAi = {
   ai_detect(conf, iou, w, h, which) {
     return JSON.stringify(visionFor(which).detect(Number(conf), Number(iou), Number(w) || 0, Number(h) || 0))
   },
+
+  // บล็อกวาดจุด: จอบอร์ดวาดจุดทับภาพกล้อง (drawOnScreen) ตราบที่โปรแกรมยังสั่งวาด
+  ai_draw() {
+    kmvVision.markDrawn()
+  },
+}
+
+// หน้า KMV เรียกทุกครั้งที่ส่งภาพกล้องขึ้นจอบอร์ด (getIDEWebcamFrameSource ใน src/static/KMV/index.html)
+// ด้วย canvas ขนาด w × h ของจอ: วาดจุดมือ หน้า หรือร่างกายลงไปเมื่อโปรแกรมใช้บล็อกวาดจุด
+// บนบอร์ดจริงจุดถูกวาดลงภาพก่อนแสดง (classifier_runtime.py) ซิมวาดลงภาพกล้องที่ขึ้นจอแทน เพราะ mock ภาพของซิมวาดเส้นไม่ได้
+export function drawOnScreen(ctx, w, h) {
+  const view = kmvVision.screenView()
+  if (!view || !view.w || !view.h) return
+  drawLandmarks(ctx, view, { kx: w / view.w, ky: h / view.h, minRadius: 1 })
 }
 
 if (typeof window !== 'undefined') {
-  window.kmv = Object.assign(window.kmv || {}, simAi)
+  window.kmv = Object.assign(window.kmv || {}, simAi, { drawOnScreen })
 }
 
 let installed = null

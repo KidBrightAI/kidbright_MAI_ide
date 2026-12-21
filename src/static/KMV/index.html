@@ -669,6 +669,12 @@
         _ideWebcamResizeCtx = _ideWebcamResizeCanvas.getContext("2d");
       }
       _ideWebcamResizeCtx.drawImage(v, 0, 0, w, h);
+
+      // ให้ IDE วาดทับภาพก่อนขึ้นจอบอร์ด เช่น จุดของมือเมื่อโปรแกรมใช้บล็อกวาดจุด (drawOnScreen ใน src/engine/kmv/ai/sim-ai.js)
+      try {
+        var ideKmv = window.parent && window.parent.kmv;
+        if (ideKmv && typeof ideKmv.drawOnScreen === "function") ideKmv.drawOnScreen(_ideWebcamResizeCtx, w, h);
+      } catch (e) { }
       return _ideWebcamResizeCanvas;
     };
 

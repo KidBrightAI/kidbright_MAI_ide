@@ -88,5 +88,7 @@
   "KB_MAIPLUS_PIN_ANALOG_READ": "analog read pin %1",
   "KB_MAIPLUS_PIN_ANALOG_READ_TOOLTIP": "Read analog value from pin Ax in range 0 - 4095",
   "KB_MAIPLUS_PIN_ANALOG_WRITE": "PWM write %1 to pin %2",
-  "KB_MAIPLUS_PIN_ANALOG_WRITE_TOOLTIP": "Write PWM value 0 to 1023 to any pin"
+  "KB_MAIPLUS_PIN_ANALOG_WRITE_TOOLTIP": "Write PWM value 0 to 1023 to any pin",
+  "KB_MAIPLUS_MAIX3_NN_CLASSIFY_DRAW": "draw the points found on %1",
+  "KB_MAIPLUS_MAIX3_NN_CLASSIFY_DRAW_TOOLTIP": "Draws the points and lines the model found in the last picture it classified on this picture. Show the picture on the display to see them."
 }

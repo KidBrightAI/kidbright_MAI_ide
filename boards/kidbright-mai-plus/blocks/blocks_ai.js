@@ -1,4 +1,4 @@
-// Load and classify: their words are the board's for image classification,
+// Load, classify and draw: their words are the board's for image classification,
 // unless the project's type of model has its own (modelWords in
 // src/engine/board.js), so a hand pose project loads the hand pose model.
 // A block reads them when it is made.
@@ -29,6 +29,26 @@ const classifyBlocks = {
       "nextStatement": null,
       "colour": 120,
       "tooltip": "",
+      "helpUrl": "",
+    },
+  },
+
+  // the hand, face or body points the last classify found, drawn on a picture
+  maix3_nn_classify_draw: {
+    words: "draw",
+    json: {
+      "message0": "%{BKY_KB_MAIPLUS_MAIX3_NN_CLASSIFY_DRAW}",
+      "args0": [
+        {
+          "type": "input_value",
+          "name": "image",
+          "check": "Image",
+        },
+      ],
+      "previousStatement": null,
+      "nextStatement": null,
+      "colour": 120,
+      "tooltip": "%{BKY_KB_MAIPLUS_MAIX3_NN_CLASSIFY_DRAW_TOOLTIP}",
       "helpUrl": "",
     },
   },

@@ -25,7 +25,7 @@ export default {
   dataset: "images",
   blocks: "classify",
 
-  // what its load and classify blocks say, not the words for image
+  // what its load, classify and draw blocks say, not the words for image
   // classification (src/engine/extensions.js)
   blockWords: {
     load: {
@@ -35,6 +35,10 @@ export default {
     classify: {
       th: "จำแนกสีหน้าในภาพ %1",
       en: "classify facial expression in %1",
+    },
+    draw: {
+      th: "วาดจุดบนใบหน้าลงบนภาพ %1",
+      en: "draw the face points on %1",
     },
   },
   instructionsKey: "instructions.face",

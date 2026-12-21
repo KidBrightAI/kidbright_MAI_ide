@@ -107,6 +107,7 @@ export class VisionRuntime {
     this.classified = null
     this.decoded = null
     this.onMissing = null
+    this.drawnAt = null
   }
 
   // Classifier() หรือ Detector() ใน Python: เริ่มโหลดแล้วคืนสถานะทันที
@@ -222,6 +223,22 @@ export class VisionRuntime {
     }
   }
 
+  // บล็อกวาดจุด (Classifier.draw ใน kmv_ai.py): บนบอร์ดจริงวาดลงภาพเอง ในซิมจำเวลาไว้ให้จอบอร์ดวาดทับภาพกล้อง
+  markDrawn() {
+    this.drawnAt = this.now()
+  }
+
+  // จุดที่จอบอร์ดในซิมวาดทับภาพกล้อง: ผลล่าสุดที่เจอจุด เมื่อโปรแกรมเพิ่งสั่งวาด ทั้งสองอย่างไม่เก่ากว่า maxAge
+  // โปรแกรมที่ไม่ใช้บล็อกวาดจุดจึงไม่เห็นจุดบนจอ เหมือนบนบอร์ดจริง
+  screenView(maxAge = 1000) {
+    const view = this.landmarkView()
+    const now = this.now()
+    if (!view || !view.points || this.drawnAt == null) return null
+    if (now - this.drawnAt > maxAge || now - view.at > maxAge) return null
+
+    return view
+  }
+
   _missing() {
     this.status = 'missing'
     if (typeof this.onMissing === 'function') this.onMissing()
@@ -312,6 +329,7 @@ export class VisionRuntime {
     this.classified = null
     this.decoded = null
     this.lastFrameId = 0
+    this.drawnAt = null
     if (this.camera) this.camera.setNeedFrames(false)
   }
 }

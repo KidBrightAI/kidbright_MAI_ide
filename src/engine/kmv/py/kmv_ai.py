@@ -87,6 +87,12 @@ class Classifier:
             return None
         return {'label': 'None', 'class_id': -1, 'probability': 0.0}
 
+    def draw(self, img=None, *args, **kwargs):
+        """บล็อกวาดจุด: บนบอร์ดจริง classifier_runtime.py วาดจุดลงภาพ ส่วนในซิมภาพเป็น mock ที่วาดเส้นไม่ได้
+        จึงบอกหน้า IDE ให้วาดจุดที่โมเดลเจอทับภาพกล้องบนจอบอร์ดแทน (drawOnScreen ใน sim-ai.js)"""
+        _call('ai_draw')
+        return img
+
 
 class DetectorBox:
     def __init__(self, label, class_id=0, x=20, y=20, w=60, h=60, score=0.95):

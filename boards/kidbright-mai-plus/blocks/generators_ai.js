@@ -34,6 +34,14 @@ python.pythonGenerator.forBlock['maix3_nn_classify_classify'] = function (block,
   return `_result = _model.classify(${value_image})\n`
 }
 
+// The points the last classify found, drawn on a picture: classifier_runtime.py
+// on the board, kmv_ai.py in the simulator. An empty input draws nothing.
+python.pythonGenerator.forBlock['maix3_nn_classify_draw'] = function (block, generator) {
+  const value_image = generator.valueToCode(block, 'image', python.Order.ATOMIC) || 'None'
+
+  return `_model.draw(${value_image})\n`
+}
+
 python.pythonGenerator.forBlock['maix3_nn_classify_get_result'] = function (block, generator) {
   const data = block.getFieldValue('data')
 

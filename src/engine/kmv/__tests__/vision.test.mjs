@@ -310,6 +310,20 @@ test('designer landmark models: MediaPipe points in, the same prediction as the 
   assert.equal(vision.landmarkView().points, null, 'no hand: no points to draw')
   assert.equal(vision.landmarkView().at, 2000)
 
+  // the board screen draws the points only while the program uses the draw block
+  assert.equal(vision.screenView(), null, 'no hand in the last picture')
+  hands = [{ points: fx.features[0].points, score: 0.9 }]
+  camera.latest = { id: 3 }
+  vision.classify()
+  await settle()
+  await settle()
+  assert.equal(vision.screenView(), null, 'the program has not asked to draw')
+  vision.markDrawn()
+  assert.deepEqual(vision.screenView().points, fx.features[0].points)
+  clock = 3500
+  assert.equal(vision.screenView(), null, 'the program stopped drawing a while ago')
+
   vision.reset()
   assert.equal(vision.landmarkView(), null, 'a new run starts with nothing seen')
+  assert.equal(vision.drawnAt, null)
 })

@@ -1,6 +1,7 @@
 import { useWorkspaceStore } from "@/store/workspace"
 import { localized, t } from "@/plugins/i18n"
 import { BLOCKS } from "@/engine/extensions"
+import { hasPoints } from "@/engine/landmarks/skeleton"
 
 // a title must not break the toolbox XML
 const xmlText = text => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")
@@ -44,10 +45,13 @@ const AI_BLOCKS = {
 <label text="${label}"></label>
 <block type="maix3_nn_yolo_load"></block>
 ${blockAIDetectionUse}`,
-  [BLOCKS.CLASSIFY]: label => `
+
+  // the draw block for the types whose model finds points (hand, face, body)
+  [BLOCKS.CLASSIFY]: (label, extension) => `
 <label text="${label}"></label>
 <block type="maix3_nn_classify_load"></block>
 <block type="maix3_nn_classify_classify"></block>
+${hasPoints(extension?.landmark) ? '<block type="maix3_nn_classify_draw"></block>' : ''}
 <block type="maix3_nn_classify_get_result">
 <field name="data">label</field>
 </block>
@@ -82,7 +86,7 @@ export default function () {
     const { extension } = useWorkspaceStore()
     const blocks = isHasAI() ? AI_BLOCKS[extension?.blocks] : null
     const title = extension ? `<label text="${xmlText(localized(extension.title))}"></label>` : ""
-    const own = blocks ? blocks(xmlText(localized(extension.title))) : `${title}<label text="${xmlText(t("toolbox.label.noModelYet"))}"></label>`
+    const own = blocks ? blocks(xmlText(localized(extension.title)), extension) : `${title}<label text="${xmlText(t("toolbox.label.noModelYet"))}"></label>`
     const everyday = !extension || extension.blocks === BLOCKS.DETECT
 
     return own + (everyday ? blockAIEverydayObjects(!(blocks && extension.blocks === BLOCKS.DETECT)) : "")

@@ -13,6 +13,7 @@ import {
   trainingMethodOf, trainingMethods, typesFor, whereItRuns,
 } from '../extensions.js'
 import { LANDMARK_KINDS } from '../landmarks/detectors.js'
+import { hasPoints } from '../landmarks/skeleton.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -180,7 +181,7 @@ function wordedBlocks(folder) {
 test('the words a type gives its blocks fit the blocks of every board', () => {
   const blocksOf = Object.fromEntries(boards.map(b => [b.folder, wordedBlocks(b.folder)]))
   for (const [folder, worded] of Object.entries(blocksOf)) {
-    assert.deepEqual(worded, { load: 0, classify: 1 }, `boards/${folder}: the classify blocks take words`)
+    assert.deepEqual(worded, { load: 0, classify: 1, draw: 1 }, `boards/${folder}: the classify blocks take words`)
   }
   let typesWithWords = 0
   for (const { folder, config } of extensions) {
@@ -201,6 +202,12 @@ test('the words a type gives its blocks fit the blocks of every board', () => {
     }
   }
   assert.equal(typesWithWords, 3, 'hand pose, body pose and face mesh')
+})
+
+test('the types whose model finds points say what their draw block draws', () => {
+  const withPoints = extensions.filter(({ config }) => hasPoints(config.landmark))
+  assert.deepEqual(withPoints.map(e => e.config.id).sort(), ['BODY_POSE', 'FACE_MESH', 'HAND_POSE'])
+  for (const { folder, config } of withPoints) assert.ok(config.blockWords?.draw, `extensions/${folder}/config.js: blockWords.draw`)
 })
 
 test('a block says what the type of the project has it say', () => {

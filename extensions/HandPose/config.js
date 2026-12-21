@@ -24,7 +24,7 @@ export default {
   dataset: "images",
   blocks: "classify",
 
-  // what its load and classify blocks say, not the words for image
+  // what its load, classify and draw blocks say, not the words for image
   // classification (src/engine/extensions.js)
   blockWords: {
     load: {
@@ -34,6 +34,10 @@ export default {
     classify: {
       th: "จำแนกท่ามือในภาพ %1",
       en: "classify hand pose in %1",
+    },
+    draw: {
+      th: "วาดจุดมือลงบนภาพ %1",
+      en: "draw the hand points on %1",
     },
   },
   instructionsKey: "instructions.hand",

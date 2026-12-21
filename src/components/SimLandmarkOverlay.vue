@@ -1,7 +1,7 @@
 <script setup>
 import { useI18n } from "vue-i18n"
 import { kmvVision } from "@/engine/kmv/ai/sim-ai"
-import { pointRadius, skeletonLines, visiblePoints } from "@/engine/landmarks/skeleton"
+import { drawLandmarks } from "@/engine/landmarks/skeleton"
 
 // The points the simulator's AI found, drawn over the IDE camera picture in
 // the simulator's webcam window, with what the model answered: the coding
@@ -46,27 +46,6 @@ const chip = computed(() => {
   return { color: "success", text: `${a.result.label} ${Math.round(a.result.probability * 100)}%` }
 })
 
-// lines and points as on the Capture page (LandmarkLivePreview)
-function drawPoints(ctx, view, k, dx, dy) {
-  // at least one canvas pixel: the 478 points of a face in a small window
-  const r = Math.max(1, pointRadius(view.kind, view.w, view.h) * k)
-  ctx.strokeStyle = "#00e676"
-  ctx.lineWidth = r * 0.6
-  ctx.lineCap = "round"
-  for (const [[x1, y1], [x2, y2]] of skeletonLines(view.kind, view.points)) {
-    ctx.beginPath()
-    ctx.moveTo(dx + x1 * k, dy + y1 * k)
-    ctx.lineTo(dx + x2 * k, dy + y2 * k)
-    ctx.stroke()
-  }
-  ctx.fillStyle = "#ff1744"
-  for (const [x, y] of visiblePoints(view.points)) {
-    ctx.beginPath()
-    ctx.arc(dx + x * k, dy + y * k, r, 0, Math.PI * 2)
-    ctx.fill()
-  }
-}
-
 // over the video as it is shown (object-fit: contain)
 function draw(view) {
   const cv = canvas.value
@@ -82,7 +61,10 @@ function draw(view) {
   ctx.clearRect(0, 0, cw, ch)
   if (!view || !view.points || !view.w || !view.h || !cw || !ch) return
   const k = Math.min(cw / view.w, ch / view.h)
-  drawPoints(ctx, view, k, (cw - view.w * k) / 2, (ch - view.h * k) / 2)
+
+  // lines and points as on the Capture page, at least one canvas pixel:
+  // the 478 points of a face in a small window
+  drawLandmarks(ctx, view, { kx: k, dx: (cw - view.w * k) / 2, dy: (ch - view.h * k) / 2, minRadius: 1 })
 }
 
 function tick() {

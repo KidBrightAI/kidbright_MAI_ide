@@ -37,6 +37,14 @@ test('"class id" (the value in blocks_ai.js) reads the class number on both boar
   assert.equal(valueOf(plus, 'maix3_nn_voice_get_result', 'probability'), '_result["probability"] if _result else 0.0')
 })
 
+test('the draw block draws on the picture with the loaded model on both boards', () => {
+  for (const board of ['kidbright-mai', 'kidbright-mai-plus']) {
+    const forBlock = loadGenerators(board)
+    assert.equal(forBlock.maix3_nn_classify_draw({}, { valueToCode: () => 'img' }), '_model.draw(img)\n', board)
+    assert.equal(forBlock.maix3_nn_classify_draw({}, { valueToCode: () => '' }), '_model.draw(None)\n', `${board}: an empty input draws nothing`)
+  }
+})
+
 test('labels are in the server class order (Python sort of the bare names) and safely quoted', () => {
   for (const board of ['kidbright-mai', 'kidbright-mai-plus']) {
     const forBlock = loadGenerators(board, ['cat 2', 'Dog', 'cat', 'say "hi"'])

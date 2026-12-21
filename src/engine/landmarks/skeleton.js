@@ -24,3 +24,29 @@ export const visiblePoints = points => (points || []).filter(seen)
 
 // ขนาดจุดตามขนาดภาพ หน้ามี 478 จุดจึงเล็กกว่า
 export const pointRadius = (kind, w, h) => Math.max(w, h) / (kind === 'face' ? 350 : 120)
+
+// สีเดียวกับบนบอร์ด (boards/kidbright-mai-plus/libs/classifier_runtime.py)
+export const LINE_COLOR = '#00e676'
+export const POINT_COLOR = '#ff1744'
+
+// วาดเส้นและจุดของ points (พิกัดในภาพ w × h) ลง canvas 2D ที่ย่อภาพด้วย kx, ky แล้ววางที่ (dx, dy)
+// ใช้ทั้งภาพกล้องหน้า Capture, หน้าต่างกล้องของซิม และจอบอร์ดในซิม จุดจึงหน้าตาเดียวกันทุกที่
+export function drawLandmarks(ctx, { kind, points, w, h }, { kx = 1, ky = kx, dx = 0, dy = 0, minRadius = 0 } = {}) {
+  if (!points) return
+  const r = Math.max(minRadius, pointRadius(kind, w, h) * Math.min(kx, ky))
+  ctx.strokeStyle = LINE_COLOR
+  ctx.lineWidth = r * 0.6
+  ctx.lineCap = 'round'
+  for (const [[x1, y1], [x2, y2]] of skeletonLines(kind, points)) {
+    ctx.beginPath()
+    ctx.moveTo(dx + x1 * kx, dy + y1 * ky)
+    ctx.lineTo(dx + x2 * kx, dy + y2 * ky)
+    ctx.stroke()
+  }
+  ctx.fillStyle = POINT_COLOR
+  for (const [x, y] of visiblePoints(points)) {
+    ctx.beginPath()
+    ctx.arc(dx + x * kx, dy + y * ky, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+}

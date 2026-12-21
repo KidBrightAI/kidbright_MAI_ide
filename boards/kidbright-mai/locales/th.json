@@ -160,5 +160,7 @@
   "KB_MAI_PIN_DIGITAL_WRITE_OPT_32": "D5",
   "KB_MAI_PIN_DIGITAL_WRITE_OPT_33": "D6",
   "KB_MAI_TEXT_PRINT": "พิมพ์ลงคอนโซล %1",
-  "KB_MAI_TEXT_PRINT_TOOLTIP": "พิมพ์ข้อความ ตัวเลข หรือค่าอื่น ๆ ออกทางพอร์ตอนุกรม"
+  "KB_MAI_TEXT_PRINT_TOOLTIP": "พิมพ์ข้อความ ตัวเลข หรือค่าอื่น ๆ ออกทางพอร์ตอนุกรม",
+  "KB_MAI_MAIX3_NN_CLASSIFY_DRAW": "วาดจุดที่เจอลงบนภาพ %1",
+  "KB_MAI_MAIX3_NN_CLASSIFY_DRAW_TOOLTIP": "วาดจุดและเส้นที่โมเดลเจอในภาพล่าสุดที่จำแนก ลงบนภาพนี้ แล้วแสดงภาพบนจอเพื่อดู"
 }
