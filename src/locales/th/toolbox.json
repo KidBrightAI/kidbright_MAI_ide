@@ -20,6 +20,7 @@
     "loadSaveImage": "โหลดและบันทึกรูปภาพ",
     "loadSaveFormatImage": "โหลด / บันทึก / แปลงรูปแบบรูปภาพ",
     "gpioSensors": "GPIO / เซนเซอร์",
-    "camera": "กล้อง"
+    "camera": "กล้อง",
+    "noModelYet": "ยังไม่มีโมเดล กดปุ่ม AI ด้านบนเพื่อสร้างและเทรน"
   }
 }

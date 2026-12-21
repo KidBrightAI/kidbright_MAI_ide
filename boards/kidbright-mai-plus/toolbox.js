@@ -72,15 +72,20 @@ export default function () {
     return workspaceStore.model
   }
 
-  // the project's own model blocks when it has a model, then the
-  // everyday-object detector, which every project can use (with the
-  // detection blocks again unless the project's own are those)
+  // The project's own model blocks when it has a model, else a line that
+  // says how to make one. The everyday-object detector is object detection
+  // without training, so it comes with the detection blocks (with the
+  // detect and read blocks again unless the project's own are those) and in
+  // a project that has no type of model yet; a hand pose project does not
+  // get it.
   const categoryByModelType = () => {
     const { extension } = useWorkspaceStore()
     const blocks = isHasAI() ? AI_BLOCKS[extension?.blocks] : null
-    const own = blocks ? blocks(xmlText(localized(extension.title))) : ""
+    const title = extension ? `<label text="${xmlText(localized(extension.title))}"></label>` : ""
+    const own = blocks ? blocks(xmlText(localized(extension.title))) : `${title}<label text="${xmlText(t("toolbox.label.noModelYet"))}"></label>`
+    const everyday = !extension || extension.blocks === BLOCKS.DETECT
 
-    return own + blockAIEverydayObjects(!(blocks && extension.blocks === BLOCKS.DETECT))
+    return own + (everyday ? blockAIEverydayObjects(!(blocks && extension.blocks === BLOCKS.DETECT)) : "")
   }
 
   return [

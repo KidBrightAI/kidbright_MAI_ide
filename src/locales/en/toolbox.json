@@ -20,6 +20,7 @@
     "loadSaveImage": "load and save image",
     "loadSaveFormatImage": "load / save / format image",
     "gpioSensors": "GPIO / Sensors",
-    "camera": "Camera"
+    "camera": "Camera",
+    "noModelYet": "No model yet. Press AI at the top to make and train one."
   }
 }
