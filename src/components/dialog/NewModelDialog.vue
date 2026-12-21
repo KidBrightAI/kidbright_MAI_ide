@@ -1,33 +1,73 @@
 <script setup>
 import { useDisplay } from "vuetify"
+import { useI18n } from "vue-i18n"
 import { localized } from "@/plugins/i18n"
 import DialogCloseBtn from "@/components/dialog/DialogCloseBtn.vue"
 import { useWorkspaceStore } from "@/store/workspace"
-import { typesFor, whereItRuns } from "@/engine/extensions"
+import { TRAINING, boardMethods, trainingMethods, typesFor, webRuns } from "@/engine/extensions"
 
 const emit = defineEmits(['submit'])
 
 const isDialogVisible = defineModel('isDialogVisible', { type: Boolean, default: false })
 
+const { t } = useI18n()
 const workspaceStore = useWorkspaceStore()
 const extensions = inject('extensions')
+const { smAndDown: narrow } = useDisplay()
 
-// Every type of model this project's board can use, in the extensions'
-// order, each tagged with where its models run: on the board (the board's
-// aiModels) and on the web, in the simulator (the extension's web).
+// the training methods, with the icons of the Train page's toggle (TrainingToolbar)
+const METHODS = [
+  { key: TRAINING.BROWSER, icon: "mdi-laptop" },
+  { key: TRAINING.COLAB, icon: "mdi-cloud-outline" },
+]
+
 const board = computed(() => workspaceStore.currentBoard)
+
+// Where the models of a type run, said for this board: all of them, only
+// those of one training method (a V831 runs image models trained on Colab,
+// not in the browser), or none.
+function boardTip(extension, methods) {
+  const onBoard = methods.filter(m => boardMethods(board.value, extension).includes(m))
+  const name = { board: board.value?.name }
+  if (!onBoard.length) return { on: false, tip: t("dialog.newModel.boardOff", name) }
+  if (onBoard.length === methods.length) return { on: true, tip: t("dialog.newModel.boardOn", name) }
+
+  return { on: true, tip: t(`dialog.newModel.boardWhen.${onBoard[0]}`, name) }
+}
+
+// How a type is trained and where its models run: two small groups of marks
+// in the same place on every row, what each means in its tooltip. A mark a
+// type does not have stays in its place, faded, so the columns line up.
+function factsOf(extension) {
+  const methods = trainingMethods(extension)
+  const sim = webRuns(extension)
+
+  return [
+    {
+      key: "train",
+      label: t("dialog.newModel.trainHeader"),
+      marks: METHODS.map(({ key, icon }) => {
+        const on = methods.includes(key)
+
+        return { key, icon, on, tip: t(`dialog.newModel.${on ? "trainOn" : "trainOff"}.${key}`) }
+      }),
+    },
+    {
+      key: "runs",
+      label: t("dialog.newModel.runsHeader"),
+      marks: [
+        { key: "board", icon: "mdi-developer-board", ...boardTip(extension, methods) },
+        { key: "sim", icon: "mdi-robot-outline", on: sim, tip: t(`dialog.newModel.${sim ? "simOn" : "simOff"}`) },
+      ],
+    },
+  ]
+}
+
+// Every type of model this project's board can use, in the extensions' order
 const types = computed(() => typesFor(board.value, extensions).map(extension => ({
   extension,
-  where: whereItRuns(extension, board.value),
+  groups: factsOf(extension),
 })))
-
-// Each tag keeps its place, so a missing one shows as a gap in its column.
-// On a narrow screen they go under the description instead of beside it.
-const TAGS = [
-  { key: "board", icon: "mdi-developer-board", color: "primary", text: "dialog.newModel.onBoard" },
-  { key: "web", icon: "mdi-web", color: "info", text: "dialog.newModel.onWeb" },
-]
-const { smAndDown: narrow } = useDisplay()
 
 const selectType = ref(null)
 watch(types, list => {
@@ -58,7 +98,7 @@ const onFormSubmit = () => {
 <template>
   <VDialog
     v-model="isDialogVisible"
-    :width="$vuetify.display.smAndDown ? 'auto' : '680'"
+    :width="narrow ? 'auto' : '760'"
     scrollable
   >
     <VCard class="pa-sm-3 pa-3 bg-background">
@@ -73,6 +113,20 @@ const onFormSubmit = () => {
         </VCardTitle>
       </VCardItem>
       <VCardText class="pt-1">
+        <!-- the names of the two groups of marks, over their columns -->
+        <div
+          v-if="!narrow"
+          class="model-types__heads"
+          aria-hidden="true"
+        >
+          <span
+            v-for="group in types[0]?.groups || []"
+            :key="group.key"
+            class="model-types__head"
+          >
+            {{ group.label }}
+          </span>
+        </div>
         <VList
           role="radiogroup"
           :aria-label="$t('dialog.newModel.learningType')"
@@ -80,7 +134,7 @@ const onFormSubmit = () => {
           class="model-types pa-0"
         >
           <VListItem
-            v-for="{ extension, where } in types"
+            v-for="{ extension, groups } in types"
             :key="extension.id"
             role="radio"
             :aria-checked="extension.id === selectType"
@@ -88,6 +142,7 @@ const onFormSubmit = () => {
             color="primary"
             rounded="lg"
             class="model-type"
+            :class="{ 'model-type--narrow': narrow }"
             @click="selectType = extension.id"
           >
             <template #prepend>
@@ -96,72 +151,57 @@ const onFormSubmit = () => {
                 size="28"
               />
             </template>
-            <VListItemTitle class="model-type__title">
-              {{ localized(extension.title) }}
-            </VListItemTitle>
-            <VListItemSubtitle
-              v-if="extension.description"
-              class="model-type__description"
-            >
-              {{ localized(extension.description) }}
-            </VListItemSubtitle>
-            <div
-              v-if="narrow"
-              class="model-type__where mt-2"
-            >
-              <VChip
-                v-for="tag in TAGS"
-                :key="tag.key"
-                size="small"
-                label
-                :color="tag.color"
-                :prepend-icon="tag.icon"
-                :class="{ 'model-type__tag--absent': !where[tag.key] }"
-                :aria-hidden="!where[tag.key]"
-              >
-                {{ $t(tag.text) }}
-              </VChip>
-            </div>
-            <template
-              v-if="!narrow"
-              #append
-            >
-              <div class="model-type__where ms-3">
-                <VChip
-                  v-for="tag in TAGS"
-                  :key="tag.key"
-                  size="small"
-                  label
-                  :color="tag.color"
-                  :prepend-icon="tag.icon"
-                  :class="{ 'model-type__tag--absent': !where[tag.key] }"
-                  :aria-hidden="!where[tag.key]"
+            <div class="model-type__body">
+              <div class="model-type__text">
+                <VListItemTitle class="model-type__title">
+                  {{ localized(extension.title) }}
+                </VListItemTitle>
+                <VListItemSubtitle
+                  v-if="extension.description"
+                  class="model-type__description"
                 >
-                  {{ $t(tag.text) }}
-                </VChip>
+                  {{ localized(extension.description) }}
+                </VListItemSubtitle>
               </div>
-            </template>
+              <div class="model-type__facts">
+                <div
+                  v-for="group in groups"
+                  :key="group.key"
+                  class="model-type__group"
+                >
+                  <span
+                    v-if="narrow"
+                    class="model-type__group-name"
+                  >
+                    {{ group.label }}
+                  </span>
+                  <VTooltip
+                    v-for="mark in group.marks"
+                    :key="mark.key"
+                    location="top"
+                    max-width="300"
+                    :text="mark.tip"
+                  >
+                    <template #activator="{ props: tip }">
+                      <span
+                        v-bind="tip"
+                        class="model-type__mark"
+                        :class="{ 'model-type__mark--off': !mark.on }"
+                        role="img"
+                        :aria-label="mark.tip"
+                      >
+                        <VIcon
+                          :icon="mark.icon"
+                          size="18"
+                        />
+                      </span>
+                    </template>
+                  </VTooltip>
+                </div>
+              </div>
+            </div>
           </VListItem>
         </VList>
-
-        <div class="model-types__legend text-body-2 mt-3">
-          <span>
-            <VIcon
-              icon="mdi-developer-board"
-              size="16"
-              color="primary"
-            />
-            {{ $t('dialog.newModel.onBoardHint', { board: board?.name }) }}
-          </span>
-          <span>
-            <VIcon
-              icon="mdi-web"
-              size="16"
-              color="info"
-            />
-            {{ $t('dialog.newModel.onWebHint') }}
-          </span>
-        </div>
 
         <VRow
           v-if="Object.keys(options).length"
@@ -208,10 +248,33 @@ const onFormSubmit = () => {
 </template>
 
 <style lang="scss" scoped>
+// one mark, the space between the marks of a group, and between the groups:
+// the column names above use the same sizes, so they sit over their marks
+$mark: 30px;
+$mark-gap: 4px;
+$group-gap: 14px;
+$group: 2 * $mark + $mark-gap;
+
 .model-types {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+// over the marks: the list item's end padding (16px) and its border (1px)
+.model-types__heads {
+  display: flex;
+  justify-content: flex-end;
+  gap: $group-gap;
+  padding-inline-end: 17px;
+  margin-block-end: 4px;
+  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  font-size: 0.75rem;
+}
+
+.model-types__head {
+  inline-size: $group;
+  text-align: center;
 }
 
 .model-type {
@@ -222,31 +285,81 @@ const onFormSubmit = () => {
     border-color: rgb(var(--v-theme-primary));
   }
 
+  &__body {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  &__text {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  // one line each, so every row is as tall as the others
   &__title {
     font-weight: 600;
-    white-space: normal;
   }
 
   &__description {
-    white-space: normal;
-    -webkit-line-clamp: unset;
-    line-clamp: unset;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
   }
 
-  &__where {
+  &__facts {
     display: flex;
-    gap: 4px;
+    flex-shrink: 0;
+    gap: $group-gap;
   }
 
-  &__tag--absent {
-    visibility: hidden;
+  &__group {
+    display: flex;
+    align-items: center;
+    gap: $mark-gap;
   }
-}
 
-.model-types__legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+  &__mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: rgba(var(--v-theme-primary), 0.12);
+    block-size: $mark;
+    color: rgb(var(--v-theme-primary));
+    inline-size: $mark;
+
+    &--off {
+      background: transparent;
+      color: rgba(var(--v-theme-on-surface), 0.22);
+    }
+  }
+
+  // narrow screens: the text may wrap, the marks go under it with their names
+  &--narrow {
+    .model-type__body {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .model-type__title {
+      white-space: normal;
+    }
+
+    .model-type__description {
+      -webkit-line-clamp: unset;
+      line-clamp: unset;
+    }
+
+    .model-type__facts {
+      flex-wrap: wrap;
+    }
+  }
+
+  &__group-name {
+    margin-inline-end: 4px;
+    color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
+    font-size: 0.75rem;
+  }
 }
 </style>

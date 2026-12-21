@@ -12,7 +12,7 @@ export default {
   },
   description: {
     th: "จำสีหน้า เช่น ยิ้ม อ้าปาก หลับตา",
-    en: "Recognise facial expressions, such as smiling, mouth open or eyes closed",
+    en: "Recognise expressions, such as smiling or eyes closed",
   },
   icon: "mdi-face-recognition",
   order: 50,

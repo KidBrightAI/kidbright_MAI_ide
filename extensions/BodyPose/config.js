@@ -11,7 +11,7 @@ export default {
   },
   description: {
     th: "จำท่าทางของร่างกาย เช่น ยกมือ ยืน นั่ง",
-    en: "Recognise body poses, such as hands up, standing or sitting",
+    en: "Recognise body poses, such as hands up or sitting",
   },
   icon: "mdi-human-handsup",
   order: 40,

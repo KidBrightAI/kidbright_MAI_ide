@@ -2,8 +2,8 @@ export default {
   id: "VOICE_CLASSIFICATION",
   name: "Voice Classification",
   title: {
-    th: "Time series: การแยกแยะเสียง (Voice Classification)",
-    en: "Time series: voice classification",
+    th: "การแยกแยะเสียง (Voice classification)",
+    en: "Voice classification",
   },
   description: {
     th: "แยกเสียงพูดหรือเสียงต่าง ๆ ออกจากกัน",

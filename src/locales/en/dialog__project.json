@@ -34,10 +34,24 @@
     "title": "Choose a model type for this project",
     "learningType": "Learning type",
     "select": "Select Model",
-    "onBoard": "On the board",
-    "onWeb": "On the web",
-    "onBoardHint": "On the board: runs on {board}",
-    "onWebHint": "On the web: runs in the simulator on the web"
+    "trainHeader": "Train",
+    "runsHeader": "Runs on",
+    "trainOn": {
+      "browser": "Train in the browser: trains on this computer, no Colab needed",
+      "colab": "Train on Colab: trains on a Google Colab server, which you open first"
+    },
+    "trainOff": {
+      "browser": "Cannot be trained in the browser",
+      "colab": "Cannot be trained on Colab"
+    },
+    "boardOn": "Runs on {board}",
+    "boardWhen": {
+      "browser": "Runs on {board} when trained in the browser",
+      "colab": "Runs on {board} when trained on Colab"
+    },
+    "boardOff": "Does not run on {board}",
+    "simOn": "Runs on the KMV virtual board",
+    "simOff": "Does not run on the KMV virtual board"
   },
   "newLabel": {
     "title": "Add New Label",
