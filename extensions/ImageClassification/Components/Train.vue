@@ -26,6 +26,10 @@
         :size="30"
         :max-size="80"
       >          
+        <!--
+          The theme's amber text on its own amber tint is hard to read:
+          the icon and the tint say "warning", the words stay dark
+        -->
         <VAlert
           v-if="inBrowser && !runsOnBoard"
           type="warning"
@@ -33,7 +37,7 @@
           density="compact"
           class="ma-2"
         >
-          {{ $t('train.browser.notOnBoard', { board: workspaceStore.currentBoard?.name }) }}
+          <span class="text-high-emphasis">{{ $t('train.browser.notOnBoard', { board: workspaceStore.currentBoard?.name }) }}</span>
         </VAlert>
         <VAlert
           v-if="inBrowser && labelsChanged"
@@ -42,7 +46,7 @@
           density="compact"
           class="ma-2"
         >
-          {{ $t('train.browser.labelsChanged') }}
+          <span class="text-high-emphasis">{{ $t('train.browser.labelsChanged') }}</span>
         </VAlert>
         <VTabs v-model="tab">
           <VTab value="Message">
